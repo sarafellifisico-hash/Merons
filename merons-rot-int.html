@@ -870,6 +870,12 @@ body.pair-mode.magnet-gravity-active #panel:not(.minimized) { top:16px!important
   #panel-metalpha-assembly .force-action:disabled{opacity:.42;cursor:default}
   body.metalpha-assembly-active #pairNotes{display:none!important}
   body.pair-mode.metalpha-assembly-active #panel:not(.minimized){max-height:calc(100dvh - 32px)}
+  #panel .panel-tabs{grid-template-columns:repeat(3,minmax(0,1fr))}
+  #panel-compalpha-lab [hidden]{display:none!important}
+  #panel-compalpha-lab .force-action:disabled{opacity:.42;cursor:default}
+  #panel-compalpha-lab select.force-action{background:#121c30;color:#dbe6ff}
+  body.compalpha-lab-active #pairNotes,body.compalpha-lab-active #triadDistanceLabel,body.compalpha-lab-active #presentationContextMenu{display:none!important}
+  body.pair-mode.compalpha-lab-active #panel:not(.minimized){max-height:calc(100dvh - 32px)}
 </style></head>
 <body data-tuidg-simulator="builder">
 <div id="canvas-wrap"></div>
@@ -933,6 +939,7 @@ body.pair-mode.magnet-gravity-active #panel:not(.minimized) { top:16px!important
   <nav class="panel-tabs" role="tablist" aria-label="Control categories">
     <button class="panel-tab active" type="button" role="tab" aria-selected="true" aria-controls="panel-build" data-panel-tab="build">Build</button>
     <button class="panel-tab" type="button" role="tab" aria-selected="false" aria-controls="panel-metalpha-assembly" data-panel-tab="metalpha-assembly">Build a Metalpha</button>
+    <button class="panel-tab" type="button" role="tab" aria-selected="false" aria-controls="panel-compalpha-lab" data-panel-tab="compalpha-lab">Assembly Lab</button>
     <button class="panel-tab" type="button" role="tab" aria-selected="false" aria-controls="panel-forces" data-panel-tab="forces">Forces</button>
     <button class="panel-tab" type="button" role="tab" aria-selected="false" aria-controls="panel-interaction" data-panel-tab="interaction">Interaction</button>
     <button class="panel-tab" type="button" role="tab" aria-selected="false" aria-controls="panel-view" data-panel-tab="view">View</button>
@@ -1060,6 +1067,49 @@ body.pair-mode.magnet-gravity-active #panel:not(.minimized) { top:16px!important
           <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" class="check ma-ci-toggle" data-layer="5"><span><span class="legend-dot" style="background:#ff0000"></span>ExC · D 96</span></label>
         </div>
         <button type="button" id="maFit" class="force-action mt-3" style="width:100%">Fit view</button>
+      </div>
+    </section>
+
+
+    <section id="panel-compalpha-lab" class="panel-pane" role="tabpanel" data-panel-pane="compalpha-lab" hidden>
+      <div class="control-card">
+        <div class="sec-title">Compalpha Assembly Lab</div>
+        
+        <div class="control-row"><div class="flex items-center justify-between mb-1"><label for="labCount" class="text-[11.5px] text-[#a6b2ca]">Compalphas</label><span id="labCountValue" class="mono text-[12px] text-[#d6e3ff]">100</span></div><input id="labCount" type="range" min="12" max="500" step="1" value="100"></div>
+        <div class="force-action-grid mt-2"><button type="button" id="labScatter" class="force-action">Scatter / apply count</button><button type="button" id="labRun" class="force-action">Pause</button><button type="button" id="labFit" class="force-action">Fit view</button><button type="button" id="labScan" class="force-action">Scan structures</button></div>
+        <div class="control-row mt-3"><div class="flex items-center justify-between mb-1"><label for="labSpeed" class="text-[11.5px] text-[#a6b2ca]">Simulation speed</label><span id="labSpeedValue" class="mono text-[12px] text-[#d6e3ff]">1.00×</span></div><input id="labSpeed" type="range" min=".25" max="2" value="1" step=".25"></div>
+        <div class="control-row mt-3"><div class="flex items-center justify-between mb-1"><label for="labPressure" class="text-[11.5px] text-[#a6b2ca]">External Pressure</label><span id="labPressureValue" class="mono text-[12px] text-[#d6e3ff]">60%</span></div><input id="labPressure" type="range" min="0" max="100" value="60" step="5"></div>
+        <div class="control-row mt-2"><div class="flex items-center justify-between mb-1"><label for="labRadius" class="text-[11.5px] text-[#a6b2ca]">Target radius</label><span id="labRadiusValue" class="mono text-[12px] text-[#d6e3ff]">1.50 DM</span></div><input id="labRadius" type="range" min=".30" max="10" value="1.50" step=".05"></div>
+        <div id="labStats" class="mono text-[11px] text-[#a6b2ca] mt-3" style="white-space:pre-line"></div>
+      </div>
+      <div class="control-card">
+        <div class="sec-title">Geometry search</div>
+        <div class="control-row"><div class="flex items-center justify-between mb-1"><label for="labNeighbor" class="text-[11.5px] text-[#a6b2ca]">Neighbor distance</label><span id="labNeighborValue" class="mono text-[12px] text-[#d6e3ff]">0.65 DM</span></div><input id="labNeighbor" type="range" min=".50" max="1.25" step=".05" value=".65"></div>
+        <div id="labScanStatus" class="panel-note mt-2">Scan a frozen snapshot for geometry candidates. Click a Pa to inspect a Compalpha.</div>
+        <label for="labCandidate" class="text-[11.5px] text-[#a6b2ca] mt-2 block">Detected structure</label>
+        <select id="labCandidate" class="force-action mt-1" style="width:100%;text-align:left" disabled><option value="">No scan yet</option></select>
+        <div id="labSelection" class="mono text-[11px] text-[#a6b2ca] mt-2" style="white-space:pre-line">No selection</div>
+        <div class="force-action-grid mt-2"><button type="button" id="labFocus" class="force-action" disabled>Focus selection</button><button type="button" id="labClear" class="force-action" disabled>Clear selection</button></div>
+        <div class="panel-note mt-2">Local geometric candidates, not verified stable Merons. Shells may have a central Pa. The search is not exhaustive.</div>
+      </div>
+      <div class="control-card">
+        <div class="sec-title">Visible Elements</div>
+        <div class="compact-checks">
+          <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" id="labAxes" class="check" checked>Alpha Axes</label>
+          <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" id="labBoundary" class="check" checked>Pressure boundary</label>
+          <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" id="labAllCI" class="check">All IMC &amp; MC (lightweight)</label>
+          <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" id="labSelectedCI" class="check" checked>Selected CI filaments</label>
+          <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" id="labHideOthers" class="check">Hide unselected Ca</label>
+        </div>
+        <div class="sec-title mt-3">Selected Circles of Interactions</div>
+        <div class="compact-checks">
+          <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" class="check lab-ci-toggle" data-layer="0" checked><span><span class="legend-dot" style="background:#fff"></span>IMC · D 0.464</span></label>
+          <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" class="check lab-ci-toggle" data-layer="1" checked><span><span class="legend-dot" style="background:#446dff"></span>MC · D 1</span></label>
+          <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" class="check lab-ci-toggle" data-layer="2"><span><span class="legend-dot" style="background:#00e676"></span>IMoC · D 12</span></label>
+          <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" class="check lab-ci-toggle" data-layer="3"><span><span class="legend-dot" style="background:#ffe04a"></span>MoC · D 24</span></label>
+          <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" class="check lab-ci-toggle" data-layer="4"><span><span class="legend-dot" style="background:#ff9a2e"></span>IExC · D 48</span></label>
+          <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" class="check lab-ci-toggle" data-layer="5"><span><span class="legend-dot" style="background:#ff0000"></span>ExC · D 96</span></label>
+        </div>
       </div>
     </section>
 
@@ -3454,9 +3504,11 @@ function syncForceControls(force = false) {
 }
 
 function activatePanelTab(tabName) {
+  if (tabName !== 'compalpha-lab' && tabName !== 'capture') window.compalphaLab?.leave();
   if (tabName !== 'metalpha-assembly' && tabName !== 'capture') window.metalphaAssembly?.leave();
   if (tabName !== 'body-editor' && window.meronicBodyEditor?.active) window.meronicBodyEditor.leave();
   if (tabName === 'metalpha-assembly') window.metalphaAssembly?.enter();
+  if (tabName === 'compalpha-lab') window.compalphaLab?.enter();
   if (tabName === 'body-editor') activeBuilderMode = 'body-editor';
   else if (activeBuilderMode === 'body-editor') activeBuilderMode = lastMeronicMode;
   if (tabName !== 'magnet-gravity' && activeBuilderMode === 'magnet-gravity') activeBuilderMode = lastMeronicMode;
@@ -3474,11 +3526,13 @@ function activatePanelTab(tabName) {
   const modeSubtitle={
     build:'From the Metalpha Meron to Meron 303',
     'metalpha-assembly':'Build a Metalpha · Compalpha by Compalpha',
+    'compalpha-lab':'Compalpha Assembly Lab · Free organization',
     forces:'From Meronic Interaction to Exomolecular Interaction.',
     'magnet-gravity':'From Magnetic Field to Gravitational Field.',
     'body-editor':'Intensities of Exomolecular Interaction.'
   };
-  const headingMode=(tabName==='metalpha-assembly'||(tabName==='capture'&&window.metalphaAssembly?.active))?'metalpha-assembly':
+  const headingMode=(tabName==='compalpha-lab'||(tabName==='capture'&&window.compalphaLab?.active))?'compalpha-lab':
+    (tabName==='metalpha-assembly'||(tabName==='capture'&&window.metalphaAssembly?.active))?'metalpha-assembly':
     (['magnet-gravity','body-editor'].includes(tabName)?tabName:(tabName==='forces'?'forces':activeBuilderMode));
   panel.querySelector('.panel-subtitle').textContent=modeSubtitle[headingMode]||modeSubtitle.build;
   panel.querySelector('.panel-tabs').hidden=['magnet-gravity','body-editor'].includes(tabName);
@@ -3497,6 +3551,7 @@ document.querySelectorAll('[data-builder-mode]').forEach(button => {
   button.addEventListener('click', () => {
     const mode = button.dataset.builderMode;
     if (mode === 'build') {
+      window.compalphaLab?.leave();
       window.metalphaAssembly?.leave();
       if (magnetGravity.active) setMagnetGravityMode(false);
       returnToMeronMode();
@@ -4024,7 +4079,7 @@ function createRecordingWideCIMesh(sourceLine, layerIndex) {
 }
 
 function ensureRecordingWideCIMeshes() {
-  const visibleRoot=window.metalphaAssembly?.active?window.metalphaAssembly.root:universeGroup;
+  const visibleRoot=window.compalphaLab?.active?window.compalphaLab.root:window.metalphaAssembly?.active?window.metalphaAssembly.root:universeGroup;
   visibleRoot.traverse(object => {
     if (object.name !== 'ciMeridians' || object.userData.recordingWideLine || !object.parent) return;
     object.parent.add(createRecordingWideCIMesh(object, object.userData.ciLayerIndex));
@@ -5907,7 +5962,7 @@ function disposeUniverseResources() {
   const materials = new Set();
   const textures = new Set();
 
-  [universeGroup,window.metalphaAssembly?.root].filter(Boolean).forEach(root=>root.traverse(object => {
+  [universeGroup,window.metalphaAssembly?.root,window.compalphaLab?.root].filter(Boolean).forEach(root=>root.traverse(object => {
     if (object.geometry) geometries.add(object.geometry);
     const objectMaterials = Array.isArray(object.material) ? object.material : [object.material];
     objectMaterials.filter(Boolean).forEach(material => {
@@ -5921,6 +5976,7 @@ function disposeUniverseResources() {
   geometries.forEach(geometry => geometry.dispose());
   universeGroup.clear();
   window.metalphaAssembly?.invalidate();
+  window.compalphaLab?.invalidate();
   alphaLabelMaterialCache.clear();
   meridianGeometryCache.clear();
   recordingWideGeometryCache = new WeakMap();
@@ -7264,7 +7320,7 @@ const bodyEditor = (() => {
     $('status').textContent=`${bodies.length} bodies · ${bodies.reduce((s,b)=>s+b.count,0)} Metalphas\n${pairs} interbody PA pairs\nMinimum PA distance: ${Number.isFinite(minimum)?minimum.toFixed(3)+' Md':'—'}\nVariable ExC Ø: ${Number.isFinite(diameterMin)?diameterMin.toFixed(3):'—'}–${diameterMax.toFixed(3)} Md\nSelected body |ΣF| / F₀: ${force.length().toPrecision(5)}\nF / F₀ = (1 Md / d)²${overlap?'\nCoincident PA: singular interaction; move bodies apart.':''}`;
   }
   function fit(){const bounds=new THREE.Box3();bodies.forEach(b=>{b.group.updateMatrixWorld(true);bounds.union(new THREE.Box3().setFromObject(b.shell));});if(bounds.isEmpty())return;const center=bounds.getCenter(new THREE.Vector3()),size=bounds.getSize(new THREE.Vector3()).length();controls.target.copy(center);camera.position.copy(center).add(new THREE.Vector3(.4,.3,1).normalize().multiplyScalar(Math.max(8,size*1.5)));controls.update();}
-  function enter(){if(active)return;window.metalphaAssembly?.leave();cancelScriptPlayback();if(comparisonMode)exitComparisonMode();stopOpeningCameraSequence();if(magnetGravity.active)setMagnetGravityMode(false);saved={pos:camera.position.clone(),target:controls.target.clone(),min:controls.minDistance,max:controls.maxDistance,auto:controls.autoRotate,pair:pairMode};pairMode=null;active=true;explanation.hidden=false;collapseTheory(window.innerWidth<=760&&theoryPin.getAttribute('aria-pressed')!=='true');root.visible=true;universeGroup.visible=false;panel.hidden=false;document.body.classList.add('body-editor-active');activatePanelTab('body-editor');controls.autoRotate=false;controls.minDistance=.1;controls.maxDistance=100000;if(!bodies.length){add('plate',[48,48,4],6,new THREE.Vector3(0,0,-24));add('plate',[48,48,4],6,new THREE.Vector3(0,0,24));}fit();update();}
+  function enter(){if(active)return;window.compalphaLab?.leave();window.metalphaAssembly?.leave();cancelScriptPlayback();if(comparisonMode)exitComparisonMode();stopOpeningCameraSequence();if(magnetGravity.active)setMagnetGravityMode(false);saved={pos:camera.position.clone(),target:controls.target.clone(),min:controls.minDistance,max:controls.maxDistance,auto:controls.autoRotate,pair:pairMode};pairMode=null;active=true;explanation.hidden=false;collapseTheory(window.innerWidth<=760&&theoryPin.getAttribute('aria-pressed')!=='true');root.visible=true;universeGroup.visible=false;panel.hidden=false;document.body.classList.add('body-editor-active');activatePanelTab('body-editor');controls.autoRotate=false;controls.minDistance=.1;controls.maxDistance=100000;if(!bodies.length){add('plate',[48,48,4],6,new THREE.Vector3(0,0,-24));add('plate',[48,48,4],6,new THREE.Vector3(0,0,24));}fit();update();}
   function leave(){if(!active)return;endDrag();active=false;explanation.hidden=true;gizmo.visible=false;root.visible=false;panel.hidden=true;universeGroup.visible=true;document.body.classList.remove('body-editor-active');pairMode=saved.pair;camera.position.copy(saved.pos);controls.target.copy(saved.target);controls.minDistance=saved.min;controls.maxDistance=saved.max;controls.autoRotate=saved.auto;controls.update();}
   function safe(fn){try{fn();}catch(e){$('status').textContent=e.message;}}
   $('add').onclick=()=>safe(()=>{add($('shape').value,[num('w'),num('h'),num('z')],Math.round(num('count')),new THREE.Vector3(bodies.length*15,0,0));fit();});
@@ -7865,29 +7921,350 @@ const metalphaAssembly = (() => {
 })();
 window.metalphaAssembly=metalphaAssembly;
 
+/* Assembly Lab: the same experimental IG potential as Free relaxation.
+   Geometry classification is a diagnostic only; never used by the solver. */
+function createCompalphaLabEngine(n,target,rng=Math.random){
+  const dmin=IC_DIAMETERS[0],contact=dmin+1e-7,dt=.01,sz=n*3;
+  const p=new Float64Array(sz),a=new Float64Array(sz),v=new Float64Array(sz),w=new Float64Array(sz),f=new Float64Array(sz),tau=new Float64Array(sz);
+  const ix=new Int32Array(n),iy=new Int32Array(n),iz=new Int32Array(n),next=new Int32Array(n),keys=new Float64Array(n);
+  let heads=new Int32Array(0),pressure=0,radius=Math.max(target+.1,.56*Math.cbrt(n)),time=0,minimum=Infinity,wallContacts=0,wallForce=0,clusterRadius=0,energy=0;
+  const dampV=Math.exp(-2.8*dt),dampW=Math.exp(-4.5*dt);
+  let spread=radius;
+  for(let i=0;i<sz;i+=3){
+    for(let tries=0;;tries++){
+      if(tries&&tries%400===0)spread*=1.08;
+      const z=2*rng()-1,phi=2*Math.PI*rng(),t=Math.sqrt(1-z*z),r=spread*Math.cbrt(rng());
+      const x=r*t*Math.cos(phi),y=r*t*Math.sin(phi),zz=r*z;let ok=true;
+      for(let j=0;j<i;j+=3)if((x-p[j])**2+(y-p[j+1])**2+(zz-p[j+2])**2<.25){ok=false;break;}
+      if(ok){p[i]=x;p[i+1]=y;p[i+2]=zz;break;}
+    }
+    const z=2*rng()-1,phi=2*Math.PI*rng(),r=Math.sqrt(1-z*z);a[i]=r*Math.cos(phi);a[i+1]=r*Math.sin(phi);a[i+2]=z;
+  }
+  function center(){
+    let x=0,y=0,z=0,vx=0,vy=0,vz=0;
+    for(let i=0;i<sz;i+=3){x+=p[i];y+=p[i+1];z+=p[i+2];vx+=v[i];vy+=v[i+1];vz+=v[i+2];}
+    x/=n;y/=n;z/=n;vx/=n;vy/=n;vz/=n;
+    for(let i=0;i<sz;i+=3){p[i]-=x;p[i+1]-=y;p[i+2]-=z;v[i]-=vx;v[i+1]-=vy;v[i+2]-=vz;}
+  }
+  function extent(){let m=0;for(let i=0;i<sz;i+=3)m=Math.max(m,p[i]**2+p[i+1]**2+p[i+2]**2);return Math.sqrt(m);}
+  function contacts(){
+    let minX=Infinity,minY=Infinity,minZ=Infinity,maxX=-Infinity,maxY=-Infinity,maxZ=-Infinity;
+    for(let i=0;i<n;i++){
+      const o=3*i,x=Math.floor(p[o]/contact),y=Math.floor(p[o+1]/contact),z=Math.floor(p[o+2]/contact);
+      ix[i]=x;iy[i]=y;iz[i]=z;minX=Math.min(minX,x);minY=Math.min(minY,y);minZ=Math.min(minZ,z);maxX=Math.max(maxX,x);maxY=Math.max(maxY,y);maxZ=Math.max(maxZ,z);
+    }
+    const sy=maxY-minY+3,nsz=maxZ-minZ+3,stride=sy*nsz,cells=(maxX-minX+3)*stride,dense=cells<=1000000,map=dense?null:new Map();
+    if(dense){if(heads.length<cells)heads=new Int32Array(cells);heads.fill(-1,0,cells);}
+    for(let i=0;i<n;i++){
+      const k=(ix[i]-minX+1)*stride+(iy[i]-minY+1)*nsz+iz[i]-minZ+1;keys[i]=k;
+      if(dense){next[i]=heads[k];heads[k]=i;}else{next[i]=map.get(k)??-1;map.set(k,i);}
+    }
+    let changes=0;const c2=contact*contact*(1-1e-10);
+    for(let i=0;i<n;i++){
+      const o=3*i,base=keys[i];
+      for(let dx=-1;dx<=1;dx++)for(let dy=-1;dy<=1;dy++)for(let dz=-1;dz<=1;dz++){
+        const cell=base+dx*stride+dy*nsz+dz;
+        for(let j=dense?heads[cell]:(map.get(cell)??-1);j>=0;j=next[j]){
+          if(j<=i)continue;const q=j*3;
+          let x=p[q]-p[o],y=p[q+1]-p[o+1],z=p[q+2]-p[o+2],r2=x*x+y*y+z*z;
+          if(r2>=c2)continue;const r=Math.sqrt(r2);
+          if(r>1e-12){x/=r;y/=r;z/=r;}else{x=1;y=0;z=0;}
+          const s=(contact-r)*.5;p[o]-=s*x;p[o+1]-=s*y;p[o+2]-=s*z;p[q]+=s*x;p[q+1]+=s*y;p[q+2]+=s*z;
+          const rel=(v[q]-v[o])*x+(v[q+1]-v[o+1])*y+(v[q+2]-v[o+2])*z;
+          if(rel<0){const k=rel*.5;v[o]+=k*x;v[o+1]+=k*y;v[o+2]+=k*z;v[q]-=k*x;v[q+1]-=k*y;v[q+2]-=k*z;}
+          changes++;
+        }
+      }
+    }
+    return changes;
+  }
+  function enforce(){
+    for(let k=0;k<(n>150?8:12);k++)if(!contacts())break;
+    let m2=Infinity;for(let i=0;i<sz;i+=3)for(let j=i+3;j<sz;j+=3){const x=p[j]-p[i],y=p[j+1]-p[i+1],z=p[j+2]-p[i+2];m2=Math.min(m2,x*x+y*y+z*z);}
+    if(m2<contact*contact&&m2>1e-24){const scale=contact/Math.sqrt(m2)*(1+1e-10);for(let i=0;i<sz;i++)p[i]*=scale;}
+  }
+  function solve(){
+    f.fill(0);tau.fill(0);minimum=Infinity;wallContacts=0;wallForce=0;energy=0;
+    for(let i=0;i<sz;i+=3){
+      const ai=a[i],aj=a[i+1],ak=a[i+2],xi=p[i],yi=p[i+1],zi=p[i+2];
+      for(let j=i+3;j<sz;j+=3){
+        let x=p[j]-xi,y=p[j+1]-yi,z=p[j+2]-zi;
+        const actual=Math.sqrt(x*x+y*y+z*z);minimum=Math.min(minimum,actual);
+        const r=Math.max(dmin,actual),inv=1/r;
+        if(actual>1e-12){const q=1/actual;x*=q;y*=q;z*=q;}else{x=1;y=0;z=0;}
+        const bi=a[j],bj=a[j+1],bk=a[j+2],an=ai*x+aj*y+ak*z,bn=bi*x+bj*y+bk*z;
+        const c=Math.max(-1,Math.min(1,(3*an*bn-ai*bi-aj*bj-ak*bk)*.5));
+        const h=dmin*inv,h2=h*h,rep=.8*h2*h2,dRep=-4*rep*inv,d=r-1,g=Math.exp(-d*d/.36),dg=-2*d*g/.36,q2=inv*inv;
+        const J=1.5*(.8*q2*g+.2*inv),dJ=1.5*(.8*q2*(dg-2*g*inv)-.2*q2);energy+=rep-J*c;
+        const tx=1.5*(ai*bn+bi*an),ty=1.5*(aj*bn+bj*an),tz=1.5*(ak*bn+bk*an),proj=tx*x+ty*y+tz*z,rad=dRep-dJ*c,fac=J*inv;
+        let fx=x*rad-fac*(tx-x*proj),fy=y*rad-fac*(ty-y*proj),fz=z*rad-fac*(tz-z*proj);
+        const fl2=fx*fx+fy*fy+fz*fz;if(fl2>3600){const s=60/Math.sqrt(fl2);fx*=s;fy*=s;fz*=s;}
+        f[i]+=fx;f[i+1]+=fy;f[i+2]+=fz;f[j]-=fx;f[j+1]-=fy;f[j+2]-=fz;
+        const hJ=J*.5,ux=3*bn*x-bi,uy=3*bn*y-bj,uz=3*bn*z-bk,vx=3*an*x-ai,vy=3*an*y-aj,vz=3*an*z-ak;
+        tau[i]+=hJ*(aj*uz-ak*uy);tau[i+1]+=hJ*(ak*ux-ai*uz);tau[i+2]+=hJ*(ai*uy-aj*ux);
+        tau[j]+=hJ*(bj*vz-bk*vy);tau[j+1]+=hJ*(bk*vx-bi*vz);tau[j+2]+=hJ*(bi*vy-bj*vx);
+      }
+    }
+    clusterRadius=extent();
+    if(pressure>0){
+      const k=.60*pressure;let sx=0,sy=0,sz0=0;
+      for(let i=0;i<sz;i+=3){
+        const r=Math.hypot(p[i],p[i+1],p[i+2]),excess=Math.max(0,r-radius);if(excess<=0||r<1e-12)continue;
+        const mag=k*excess,h=-mag/r,x=h*p[i],y=h*p[i+1],z=h*p[i+2];
+        f[i]+=x;f[i+1]+=y;f[i+2]+=z;sx+=x;sy+=y;sz0+=z;wallContacts++;wallForce+=mag;energy+=.5*k*excess*excess;
+      }
+      sx/=n;sy/=n;sz0/=n;for(let i=0;i<sz;i+=3){f[i]-=sx;f[i+1]-=sy;f[i+2]-=sz0;}
+    }
+  }
+  function setPressure(level,newTarget=target){target=newTarget;if(pressure===0&&level>0)radius=Math.max(target,extent()+.1);pressure=level;solve();}
+  function step(){
+    for(let i=0;i<sz;i+=3){
+      for(let k=i;k<i+3;k++){v[k]=(v[k]+f[k]*dt)*dampV;p[k]+=v[k]*dt;w[k]=(w[k]+tau[k]*dt/.13)*dampW;}
+      const x=a[i],y=a[i+1],z=a[i+2],dot=x*w[i]+y*w[i+1]+z*w[i+2];w[i]-=dot*x;w[i+1]-=dot*y;w[i+2]-=dot*z;
+      const mag=Math.hypot(w[i],w[i+1],w[i+2]);if(mag>1e-10){
+        if(mag>10){const q=10/mag;w[i]*=q;w[i+1]*=q;w[i+2]*=q;}
+        const m=Math.min(mag,10),c=Math.cos(m*dt),s=Math.sin(m*dt)/m;
+        const nx=c*x+s*(w[i+1]*z-w[i+2]*y),ny=c*y+s*(w[i+2]*x-w[i]*z),nz=c*z+s*(w[i]*y-w[i+1]*x),nr=Math.hypot(nx,ny,nz)||1;
+        a[i]=nx/nr;a[i+1]=ny/nr;a[i+2]=nz/nr;
+      }
+    }
+    enforce();center();if(pressure>0){const d=target-radius;radius+=Math.sign(d)*Math.min(Math.abs(d),.22*dt);}time+=dt;solve();
+  }
+  center();radius=Math.max(target,extent()+.1);solve();
+  return {n,p,a,dt,step,setPressure,get stats(){return {time,minimum,radius,clusterRadius,wallContacts,wallForce,energy,pressure,target};}};
+}
+function scanCompalphaLab(p,a,n,cutoff){
+  const ds=new Float64Array(n*n),near=Array.from({length:n},()=>[]),cubes=[],anti=[],alphas=[],triangles=[];
+  let triCount=0,alphaCount=0,shellCount=0,antiCount=0;
+  for(let i=0;i<n;i++)for(let j=i+1;j<n;j++){
+    const d=Math.hypot(p[3*i]-p[3*j],p[3*i+1]-p[3*j+1],p[3*i+2]-p[3*j+2]);ds[i*n+j]=ds[j*n+i]=d;
+    if(d<=cutoff){near[i].push(j);near[j].push(i);}
+  }
+  const dot=(i,j)=>a[3*i]*a[3*j]+a[3*i+1]*a[3*j+1]+a[3*i+2]*a[3*j+2];
+  function favorable(i,j){const d=ds[i*n+j]||1,x=(p[3*j]-p[3*i])/d,y=(p[3*j+1]-p[3*i+1])/d,z=(p[3*j+2]-p[3*i+2])/d;return (3*(a[3*i]*x+a[3*i+1]*y+a[3*i+2]*z)*(a[3*j]*x+a[3*j+1]*y+a[3*j+2]*z)-dot(i,j))*.5>0;}
+  for(let i=0;i<n;i++)for(const j of near[i]){if(j<=i)continue;for(const k of near[i]){
+    if(k<=j)continue;const x=ds[i*n+j],y=ds[i*n+k],z=ds[j*n+k];if(z>cutoff||Math.max(x,y,z)>1.15*Math.min(x,y,z))continue;
+    triCount++;const ok=[Math.abs(dot(i,j)),Math.abs(dot(i,k)),Math.abs(dot(j,k))].every(d=>d>=.2588&&d<=.7072)&&favorable(i,j)&&favorable(i,k)&&favorable(j,k);
+    if(ok){alphaCount++;if(alphas.length<100)alphas.push({kind:'Alpha-like triad',indices:[i,j,k]});}
+    else if(triangles.length<100)triangles.push({kind:'Geometric triangle',indices:[i,j,k]});
+  }}
+  const expected=[...Array(24).fill(1),...Array(12).fill(Math.SQRT2),...Array(24).fill(Math.sqrt(3)),...Array(6).fill(2)];
+  const antiVertices=[];for(let i=0;i<6;i++)antiVertices.push([Math.cos(i*Math.PI/3),Math.sin(i*Math.PI/3),0]);
+  for(const h of [-1,1])for(let i=0;i<3;i++){const t=Math.PI/6+i*2*Math.PI/3;antiVertices.push([Math.cos(t)/Math.sqrt(3),Math.sin(t)/Math.sqrt(3),h*Math.sqrt(2/3)]);}
+  const antiExpected=[];for(let i=0;i<12;i++)for(let j=i+1;j<12;j++)antiExpected.push(Math.hypot(...antiVertices[i].map((v,k)=>v-antiVertices[j][k])));antiExpected.sort((a,b)=>a-b);
+  const seen=new Set();
+  function check(ids){
+    if(ids.length!==12)return;ids=ids.slice().sort((x,y)=>x-y);const key=ids.join(',');if(seen.has(key))return;seen.add(key);
+    let x=0,y=0,z=0;for(const i of ids){x+=p[3*i];y+=p[3*i+1];z+=p[3*i+2];}x/=12;y/=12;z/=12;
+    const radii=ids.map(i=>Math.hypot(p[3*i]-x,p[3*i+1]-y,p[3*i+2]-z)),r=radii.reduce((s,v)=>s+v,0)/12;
+    if(r<.4||r>cutoff*1.15||radii.some(d=>Math.abs(d/r-1)>.12))return;
+    const degrees=Array(12).fill(0),ratios=[];
+    for(let i=0;i<12;i++)for(let j=i+1;j<12;j++){const q=ds[ids[i]*n+ids[j]]/r;ratios.push(q);if(Math.abs(q-1)<=.12){degrees[i]++;degrees[j]++;}}
+    if(degrees.some(d=>d!==4))return;ratios.sort((a,b)=>a-b);
+    const err=Math.sqrt(ratios.reduce((s,d,i)=>s+(d-expected[i])**2,0)/66),ae=Math.sqrt(ratios.reduce((s,d,i)=>s+(d-antiExpected[i])**2,0)/66);
+    const antipodal=ids.every(i=>ids.some(j=>i!==j&&Math.hypot(p[3*i]+p[3*j]-2*x,p[3*i+1]+p[3*j+1]-2*y,p[3*i+2]+p[3*j+2]-2*z)<=.20*r));
+    const cubo=antipodal&&err<=.035&&err<ae,isAnti=!cubo&&ae<=.035&&ae<err;if(!cubo&&!isAnti)return;
+    let occupied=-1;for(let i=0;i<n;i++)if(!ids.includes(i)&&Math.hypot(p[3*i]-x,p[3*i+1]-y,p[3*i+2]-z)<.25*r){occupied=i;break;}
+    if(cubo){shellCount++;if(cubes.length<100)cubes.push({kind:'Cuboctahedral candidate',indices:ids,error:err,centerIndex:occupied,radius:r});}
+    else{antiCount++;if(anti.length<100)anti.push({kind:'Anticuboctahedral candidate',indices:ids,error:ae,centerIndex:occupied,radius:r});}
+  }
+  for(let i=0;i<n;i++){
+    const list=[];for(let j=0;j<n;j++){if(i===j||ds[i*n+j]>cutoff*2.2)continue;const d=ds[i*n+j];let at=list.length;while(at>0&&ds[i*n+list[at-1]]>d)at--;if(at<12){list.splice(at,0,j);if(list.length>12)list.pop();}}
+    if(list.length>=11)check([i,...list.slice(0,11)]);if(list.length===12)check(list);
+  }
+  cubes.sort((a,b)=>a.error-b.error);anti.sort((a,b)=>a.error-b.error);
+  return {triCount,alphaCount,shellCount,antiCount,neighborPairs:near.reduce((s,x)=>s+x.length,0)/2,candidates:[...cubes,...anti,...alphas,...triangles]};
+}
+function compalphaLabWorkerMain(){
+  let engine=null,id=0,paused=true,speed=1,timer=null,last=0,acc=0,lastSent=0,rateStart=0,steps=0,rate=0;
+  function send(){if(!engine)return;const now=performance.now();if(!rateStart)rateStart=now;if(now-rateStart>=1000){rate=steps*engine.dt/((now-rateStart)/1000);steps=0;rateStart=now;}const p=engine.p.slice(),a=engine.a.slice();self.postMessage({id,n:engine.n,p,a,stats:engine.stats,rate:paused?0:rate,paused},[p.buffer,a.buffer]);lastSent=now;}
+  function stop(){if(timer!==null)clearTimeout(timer);timer=null;last=0;acc=0;rateStart=0;steps=0;rate=0;}
+  function schedule(delay=0){if(!paused&&engine&&timer===null)timer=setTimeout(tick,delay);}
+  function tick(){timer=null;if(paused||!engine)return;const now=performance.now();if(last)acc=Math.min(.08,acc+Math.min(.10,Math.max(0,(now-last)/1000))*speed);last=now;let n=0;const start=performance.now();while(acc>=engine.dt&&n<8&&(n===0||performance.now()-start<12)){engine.step();acc-=engine.dt;steps++;n++;}if(performance.now()-lastSent>=80)send();schedule(acc>=engine.dt?0:5);}
+  self.onmessage=e=>{const m=e.data;if(m.type==='init'){stop();id=m.id;engine=createCompalphaLabEngine(m.count,m.target);engine.setPressure(m.pressure,m.target);speed=m.speed;paused=m.paused;send();schedule();return;}if(!engine||m.id!==id)return;if(m.type==='control'){if(engine.stats.pressure!==m.pressure||engine.stats.target!==m.target)engine.setPressure(m.pressure,m.target);if(paused!==m.paused||speed!==m.speed){stop();speed=m.speed;paused=m.paused;}send();schedule();}};
+}
+
+
+const compalphaLab=(()=>{
+  const $=id=>document.getElementById(id),root=new THREE.Group(),maxCount=500,unit=Math.sqrt(3);
+  root.name='Compalpha Assembly Lab';root.visible=false;scene.add(root);
+  let active=false,saved=null,engine=null,paused=false,lastNow=0,acc=0,lastReadout=0,rate=0,rateStart=0,stepsPeriod=0;
+  let count=100,pressure=60,target=1.50,speed=1,cutoff=.65,selection=[],candidate=null,scanResult=null;
+  let worker=null,workerFailed=false,serial=0,pending=false,initializing=false;
+  let points=null,axes=null,boundary=null,edges=null,overview=[],detail=[],origins=null,directions=null,visibleIds=[],pointerStart=null;
+  const white=new THREE.Color(0xe8f2ff),gold=new THREE.Color(0xffcb65),matrix=new THREE.Matrix4(),zAxis=new THREE.Vector3(0,0,1),raycaster=new THREE.Raycaster(),pointer=new THREE.Vector2();
+  function localInit(){engine=createCompalphaLabEngine(count,target);engine.setPressure(pressure,target);initializing=false;if(active){draw();syncUi();fit();readout(true);}}
+  function ensureWorker(){
+    if(worker||workerFailed)return !!worker;if(typeof Worker==='undefined'){workerFailed=true;return false;}
+    let url;try{
+      const source='const IC_DIAMETERS='+JSON.stringify(IC_DIAMETERS)+';\n'+createCompalphaLabEngine.toString()+';\n('+compalphaLabWorkerMain.toString()+')();';
+      url=URL.createObjectURL(new Blob([source],{type:'text/javascript'}));worker=new Worker(url);URL.revokeObjectURL(url);
+      worker.onmessage=e=>{
+        const m=e.data;if(m.id!==serial)return;const fresh=initializing;
+        if(paused&&scanResult&&!pending&&!m.paused)return;
+        engine={n:m.n,p:m.p,a:m.a,stats:m.stats,dt:.01};initializing=false;rate=m.rate;
+        if(active){draw();if(fresh){syncUi();fit();}readout(true);}
+        if(pending&&m.paused){pending=false;performScan();}
+      };
+      worker.onerror=()=>{if(worker)worker.terminate();worker=null;workerFailed=true;pending=false;clearScan('Background worker unavailable; main-thread fallback.');setSelection([]);localInit();};
+      return true;
+    }catch(e){if(url)URL.revokeObjectURL(url);workerFailed=true;worker=null;return false;}
+  }
+  function post(){if(worker)worker.postMessage({type:'control',id:serial,pressure,target,speed,paused:paused||!active});}
+  function physicsControl(){if(worker)post();else if(engine)engine.setPressure(pressure,target);}
+  function lineBuffer(cap,color,opacity){
+    const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(new Float32Array(cap*3),3).setUsage(THREE.DynamicDrawUsage));g.setDrawRange(0,0);
+    const o=new THREE.LineSegments(g,new THREE.LineBasicMaterial({color,transparent:true,opacity,depthWrite:false}));o.frustumCulled=false;root.add(o);return o;
+  }
+  function overviewLayer(i){
+    const r=LAYER_DEFS[i].r,positions=[],segments=24;
+    for(let m=0;m<12;m++){const u=m*Math.PI/6,cu=Math.cos(u),su=Math.sin(u);for(let j=0;j<segments;j++)for(const k of [j,j+1]){const v=k*2*Math.PI/segments,rad=r*(1+Math.cos(v));positions.push(rad*cu,rad*su,r*Math.sin(v));}}
+    const g=new THREE.InstancedBufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));g.setAttribute('labOrigin',origins);g.setAttribute('labAxis',directions);g.instanceCount=0;
+    const m=new THREE.ShaderMaterial({uniforms:{lineColor:{value:new THREE.Color(LAYER_DEFS[i].cor)},lineOpacity:{value:i===0?.18:.13}},
+      vertexShader:'attribute vec3 labOrigin; attribute vec3 labAxis; void main(){vec3 z=normalize(labAxis); vec3 x=normalize(cross(abs(z.z)<0.9?vec3(0.,0.,1.):vec3(0.,1.,0.),z)); vec3 y=cross(z,x); vec3 pt=labOrigin+x*position.x+y*position.y+z*position.z; gl_Position=projectionMatrix*modelViewMatrix*vec4(pt,1.);}',
+      fragmentShader:'uniform vec3 lineColor; uniform float lineOpacity; void main(){gl_FragColor=vec4(lineColor,lineOpacity);}',transparent:true,depthWrite:false});
+    const obj=new THREE.LineSegments(g,m);obj.frustumCulled=false;obj.visible=false;root.add(obj);return obj;
+  }
+  function build(){
+    if(points)return;
+    points=new THREE.InstancedMesh(new THREE.SphereGeometry(.095,8,6),new THREE.MeshBasicMaterial({color:0xffffff}),maxCount);points.count=0;points.instanceMatrix.setUsage(THREE.DynamicDrawUsage);points.frustumCulled=false;root.add(points);
+    axes=lineBuffer(maxCount*6,0xff4545,.83);edges=lineBuffer(66*2,0xffc45f,.95);
+    const q=[];for(let plane=0;plane<3;plane++)for(let i=0;i<96;i++)for(const j of [i,i+1]){const u=j*Math.PI/48,c=Math.cos(u),s=Math.sin(u);q.push(plane===0?new THREE.Vector3(c,s,0):plane===1?new THREE.Vector3(c,0,s):new THREE.Vector3(0,c,s));}
+    boundary=new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(q),new THREE.LineBasicMaterial({color:0xe5a068,transparent:true,opacity:.32,depthWrite:false}));boundary.visible=false;root.add(boundary);
+    origins=new THREE.InstancedBufferAttribute(new Float32Array(maxCount*3),3).setUsage(THREE.DynamicDrawUsage);directions=new THREE.InstancedBufferAttribute(new Float32Array(maxCount*3),3).setUsage(THREE.DynamicDrawUsage);overview=[overviewLayer(0),overviewLayer(1)];
+  }
+  function ensureDetail(n){
+    while(detail.length<n){const g=buildCompalpha(detail.length,12,0,true);for(const name of ['alphaPoint','alphaVector','alphaLabel']){const c=g.getObjectByName(name);if(c)c.visible=false;}g.visible=false;root.add(g);detail.push(g);}
+  }
+  function invalidate(){root.clear();points=null;axes=null;boundary=null;edges=null;overview=[];detail=[];origins=null;directions=null;}
+  function draw(){
+    if(!engine)return;build();
+    const p=engine.p,a=engine.a,selected=new Set(selection),hide=$('labHideOthers').checked&&selection.length>0,all=$('labAllCI').checked&&!hide,showAxes=$('labAxes').checked;
+    const at=axes.geometry.getAttribute('position');let vertex=0,instances=0;visibleIds=[];
+    for(let i=0;i<engine.n;i++){
+      if(hide&&!selected.has(i))continue;const j=3*i,x=p[j]*unit,y=p[j+1]*unit,z=p[j+2]*unit,ax=a[j],ay=a[j+1],az=a[j+2];
+      matrix.makeTranslation(x,y,z);points.setMatrixAt(instances,matrix);points.setColorAt(instances,selected.has(i)?gold:white);
+      origins.setXYZ(instances,x,y,z);directions.setXYZ(instances,ax,ay,az);visibleIds.push(i);instances++;
+      if(showAxes){
+        const l=unit*.27,tx=x+ax*l,ty=y+ay*l,tz=z+az*l;let sx,sy,sz;
+        if(Math.abs(az)<.9){sx=-ay;sy=ax;sz=0;}else{sx=az;sy=0;sz=-ax;}const s=.075*unit/(Math.hypot(sx,sy,sz)||1);sx*=s;sy*=s;sz*=s;
+        at.setXYZ(vertex++,x-ax*l,y-ay*l,z-az*l);at.setXYZ(vertex++,tx,ty,tz);
+        at.setXYZ(vertex++,tx,ty,tz);at.setXYZ(vertex++,tx-ax*.13*unit+sx,ty-ay*.13*unit+sy,tz-az*.13*unit+sz);
+        at.setXYZ(vertex++,tx,ty,tz);at.setXYZ(vertex++,tx-ax*.13*unit-sx,ty-ay*.13*unit-sy,tz-az*.13*unit-sz);
+      }
+    }
+    points.count=instances;points.instanceMatrix.needsUpdate=true;if(points.instanceColor)points.instanceColor.needsUpdate=true;
+    origins.needsUpdate=true;directions.needsUpdate=true;at.needsUpdate=true;axes.geometry.setDrawRange(0,vertex);axes.visible=showAxes;
+    overview.forEach(o=>{o.visible=all;o.geometry.instanceCount=instances;});boundary.visible=$('labBoundary').checked&&pressure>0;boundary.scale.setScalar(engine.stats.radius*unit);
+    const showDetail=$('labSelectedCI').checked;if(showDetail)ensureDetail(selection.length);
+    const toggles=[...document.querySelectorAll('.lab-ci-toggle')],aVec=new THREE.Vector3();
+    detail.forEach((g,i)=>{g.visible=showDetail&&i<selection.length;if(!g.visible)return;const j=selection[i]*3;g.position.set(p[j]*unit,p[j+1]*unit,p[j+2]*unit);aVec.set(a[j],a[j+1],a[j+2]);g.quaternion.setFromUnitVectors(zAxis,aVec);g.userData.layerGroups.forEach((l,k)=>l.visible=!!toggles[k]?.checked);});
+    const edge=edges.geometry.getAttribute('position');let b=0;
+    if(candidate)for(let i=0;i<selection.length;i++)for(let j=i+1;j<selection.length;j++){const u=3*selection[i],v=3*selection[j],d=Math.hypot(p[u]-p[v],p[u+1]-p[v+1],p[u+2]-p[v+2]);if(selection.length===12&&Math.abs(d/candidate.radius-1)>.12)continue;edge.setXYZ(b++,p[u]*unit,p[u+1]*unit,p[u+2]*unit);edge.setXYZ(b++,p[v]*unit,p[v+1]*unit,p[v+2]*unit);}
+    edge.needsUpdate=true;edges.geometry.setDrawRange(0,b);
+  }
+  function fit(focus=false){
+    if(!active||!engine)return;const p=engine.p,center=new THREE.Vector3();let r=0,margin=0;
+    if(selection.length&&$('labSelectedCI').checked)document.querySelectorAll('.lab-ci-toggle').forEach(cb=>{if(cb.checked)margin=Math.max(margin,2*LAYER_DEFS[Number(cb.dataset.layer)].r);});
+    if(focus&&selection.length){for(const i of selection)center.add(new THREE.Vector3(p[3*i],p[3*i+1],p[3*i+2]).multiplyScalar(unit));center.divideScalar(selection.length);for(const i of selection)r=Math.max(r,center.distanceTo(new THREE.Vector3(p[3*i],p[3*i+1],p[3*i+2]).multiplyScalar(unit)));r+=Math.max(.65,margin);}
+    else r=unit*Math.max(engine.stats.clusterRadius,$('labBoundary').checked&&pressure>0?engine.stats.radius:0)+Math.max(.65,margin,$('labAllCI').checked?2.2:0);
+    const d=camera.position.clone().sub(controls.target);if(d.lengthSq()<1e-8)d.set(1,-1,.75);d.normalize();
+    const half=THREE.MathUtils.degToRad(camera.fov)*.5,h=Math.atan(Math.tan(half)*Math.max(.2,camera.aspect));
+    controls.target.copy(center);camera.position.copy(center).addScaledVector(d,Math.max(1.5,r/Math.sin(Math.min(half,h))*1.13));camera.lookAt(center);controls.update();
+  }
+  function readout(force=false){
+    if(!engine)return;const now=performance.now();if(!force&&now-lastReadout<300)return;lastReadout=now;
+    if(!worker){if(!rateStart)rateStart=now;if(now-rateStart>=1000){rate=stepsPeriod*engine.dt/((now-rateStart)/1000);stepsPeriod=0;rateStart=now;}}
+    const s=engine.stats;$('labStats').textContent=engine.n+' Cα · '+(engine.n*(engine.n-1)/2).toLocaleString('en-US')+' pair interactions\nMin. Pa–Pa: '+s.minimum.toFixed(4)+' DM · IMC limit: 0.464 DM\nCluster radius: '+s.clusterRadius.toFixed(3)+' DM\n'+(pressure?'Boundary radius: '+s.radius.toFixed(3)+' DM · '+s.wallContacts+' outside\nWall |F|: '+s.wallForce.toFixed(2):'External pressure: Off')+'\nSimulated time: '+s.time.toFixed(2)+' s · '+(paused?'Paused':rate.toFixed(2)+'× actual speed')+'\nPhysics: '+(worker?'Background worker':'Main thread');
+  }
+  function syncUi(){
+    $('labCountValue').textContent=$('labCount').value+(Number($('labCount').value)!==count?' (apply)':'');
+    $('labRun').textContent=paused?'Resume':'Pause';$('labRun').setAttribute('aria-pressed',String(!paused));$('labRun').classList.toggle('active',!paused);
+    $('labSpeedValue').textContent=speed.toFixed(2)+'×';$('labPressureValue').textContent=pressure?pressure+'%':'Off';$('labRadiusValue').textContent=target.toFixed(2)+' DM';$('labNeighborValue').textContent=cutoff.toFixed(2)+' DM';
+    $('labFocus').disabled=$('labClear').disabled=$('labHideOthers').disabled=!selection.length;$('labScan').disabled=!engine;
+  }
+  function setSelection(ids,c=null){
+    selection=ids.slice();candidate=c;let label='No selection';
+    if(selection.length===1)label='Selected Cα '+(selection[0]+1);
+    else if(c){label=c.kind+' · '+selection.length+' Cα';if(c.error!==undefined)label+='\nGeometry error: '+(c.error*100).toFixed(2)+'% · shell radius '+c.radius.toFixed(3)+' DM\n'+(c.centerIndex>=0?'Central Pa: Cα '+(c.centerIndex+1):'No Pa detected at shell center');label+='\nCα: '+selection.map(i=>i+1).join(', ');}
+    $('labSelection').textContent=label;syncUi();draw();
+  }
+  function clearScan(message='Scan a frozen snapshot for geometry candidates. Click a Pa to inspect a Compalpha.'){
+    scanResult=null;$('labCandidate').replaceChildren(new Option('No scan yet',''));$('labCandidate').disabled=true;$('labScanStatus').textContent=message;if(candidate)setSelection([]);
+  }
+  function setPaused(on){
+    if(paused&&!on){pending=false;clearScan('Simulation resumed. Scan again to analyze a new snapshot.');}
+    paused=on;lastNow=0;acc=0;rateStart=0;stepsPeriod=0;rate=0;post();syncUi();readout(true);
+  }
+  function reset(){
+    const desired=THREE.MathUtils.clamp(Math.round(Number($('labCount').value)||100),12,500);
+    if(desired!==count){target=THREE.MathUtils.clamp(Math.round(target*Math.cbrt(desired/count)*20)/20,.3,10);$('labRadius').value=String(target);}
+    count=desired;pending=false;engine=null;clearScan();selection=[];candidate=null;$('labSelection').textContent='No selection';paused=false;lastNow=0;acc=0;rate=0;rateStart=0;stepsPeriod=0;syncUi();
+    if(ensureWorker()){
+      initializing=true;serial++;build();points.count=0;axes.geometry.setDrawRange(0,0);edges.geometry.setDrawRange(0,0);boundary.visible=false;overview.forEach(o=>o.visible=false);detail.forEach(o=>o.visible=false);
+      $('labStats').textContent='Scattering '+count+' Cα…';worker.postMessage({type:'init',id:serial,count,target,pressure,speed,paused:!active});
+    }else localInit();
+  }
+  function scan(){if(!engine)return;if(worker){pending=true;setPaused(true);$('labScanStatus').textContent='Analyzing frozen snapshot…';}else{setPaused(true);performScan();}}
+  function performScan(){
+    if(!engine)return;scanResult=scanCompalphaLab(engine.p,engine.a,engine.n,cutoff);const r=scanResult,sel=$('labCandidate');
+    sel.replaceChildren(new Option('Select a candidate',''));r.candidates.forEach((c,i)=>sel.add(new Option(c.kind+' · '+(i+1)+(c.centerIndex>=0?' (occupied center)':''),String(i))));sel.disabled=!r.candidates.length;
+    $('labScanStatus').textContent='Near pairs: '+r.neighborPairs+' · Equilateral-like triangles: '+r.triCount+' · Alpha-like: '+r.alphaCount+' · Cuboctahedral shells: '+r.shellCount+' · Anticuboctahedral shells: '+r.antiCount+(r.candidates.length>=100?' · Up to 100 per category.':'');
+    if(r.candidates.length){sel.value='0';setSelection(r.candidates[0].indices,r.candidates[0]);}else setSelection([]);
+  }
+  function enter(){
+    if(active)return;window.metalphaAssembly?.leave();window.meronicBodyEditor?.leave();cancelScriptPlayback();if(comparisonMode)exitComparisonMode();stopOpeningCameraSequence();if(magnetGravity.active)setMagnetGravityMode(false);
+    if(zoomAnimationFrame){cancelAnimationFrame(zoomAnimationFrame);zoomAnimationFrame=null;}
+    saved={position:camera.position.clone(),target:controls.target.clone(),zoom:camera.zoom,view:camera.view?.enabled?{...camera.view}:null,min:controls.minDistance,max:controls.maxDistance,auto:controls.autoRotate,enabled:controls.enabled,universe:universeGroup.visible};
+    active=true;root.visible=true;universeGroup.visible=false;document.body.classList.add('compalpha-lab-active');controls.autoRotate=false;controls.enabled=true;controls.minDistance=.22;controls.maxDistance=8000;camera.clearViewOffset();camera.zoom=1;camera.updateProjectionMatrix();camera.position.set(1,-1,.75);controls.target.set(0,0,0);
+    if(!engine&&!initializing)reset();else if(engine){build();draw();syncUi();fit();readout(true);}post();lastNow=0;acc=0;stepsPeriod=0;rateStart=0;
+  }
+  function leave(){
+    if(!active)return;active=false;root.visible=false;lastNow=0;acc=0;post();document.body.classList.remove('compalpha-lab-active');if(!saved)return;
+    universeGroup.visible=saved.universe;camera.position.copy(saved.position);controls.target.copy(saved.target);camera.zoom=saved.zoom;controls.minDistance=saved.min;controls.maxDistance=saved.max;controls.autoRotate=saved.auto;controls.enabled=saved.enabled;
+    if(saved.view)camera.setViewOffset(saved.view.fullWidth,saved.view.fullHeight,saved.view.offsetX,saved.view.offsetY,saved.view.width,saved.view.height);else camera.clearViewOffset();camera.updateProjectionMatrix();camera.lookAt(controls.target);controls.update();saved=null;
+  }
+  function frame(now){
+    if(!active||!engine)return;if(!points){build();draw();}
+    if(!paused&&!worker){if(lastNow)acc=Math.min(.08,acc+Math.max(0,Math.min(.10,(now-lastNow)/1000))*speed);let steps=0,start=performance.now();while(acc>=engine.dt&&steps<8&&(steps===0||performance.now()-start<8)){engine.step();acc-=engine.dt;steps++;stepsPeriod++;}if(steps)draw();}lastNow=now;readout();
+  }
+  $('labCount').oninput=()=>syncUi();$('labScatter').onclick=reset;$('labRun').onclick=()=>setPaused(!paused);$('labFit').onclick=()=>fit();$('labScan').onclick=scan;
+  $('labSpeed').oninput=e=>{speed=Number(e.target.value);post();syncUi();};$('labPressure').oninput=e=>{pressure=Number(e.target.value);physicsControl();syncUi();draw();readout(true);};$('labRadius').oninput=e=>{target=Number(e.target.value);physicsControl();syncUi();draw();readout(true);};
+  $('labNeighbor').oninput=e=>{cutoff=Number(e.target.value);if(scanResult)clearScan('Neighbor distance changed. Scan again.');syncUi();};
+  $('labCandidate').onchange=e=>{const c=e.target.value!==''?scanResult?.candidates[Number(e.target.value)]:null;setSelection(c?c.indices:[],c);};
+  $('labFocus').onclick=()=>fit(true);$('labClear').onclick=()=>{$('labCandidate').value='';setSelection([]);};
+  ['labAxes','labBoundary','labAllCI','labSelectedCI','labHideOthers'].forEach(id=>$(id).onchange=()=>draw());document.querySelectorAll('.lab-ci-toggle').forEach(cb=>cb.onchange=()=>draw());
+  renderer.domElement.addEventListener('pointerdown',e=>{if(active&&e.button===0)pointerStart={x:e.clientX,y:e.clientY,id:e.pointerId};});
+  renderer.domElement.addEventListener('pointerup',e=>{const down=pointerStart;pointerStart=null;if(!active||!points||!down||down.id!==e.pointerId||Math.hypot(e.clientX-down.x,e.clientY-down.y)>5)return;const rect=renderer.domElement.getBoundingClientRect();pointer.set((e.clientX-rect.left)/rect.width*2-1,1-(e.clientY-rect.top)/rect.height*2);raycaster.setFromCamera(pointer,camera);const hit=raycaster.intersectObject(points,false)[0];if(hit&&visibleIds[hit.instanceId]!==undefined){$('labCandidate').value='';setSelection([visibleIds[hit.instanceId]]);}});
+  renderer.domElement.addEventListener('pointercancel',()=>pointerStart=null);
+  return {root,enter,leave,frame,invalidate,fit,get active(){return active;}};
+})();
+window.compalphaLab=compalphaLab;
+
 // polarity removed
 function animate(now = performance.now()){
   requestAnimationFrame(animate);
   bodyEditor.frame();
   metalphaAssembly.frame(now);
+  compalphaLab.frame(now);
   updateMagnetGravityFrame(now);
   if (magnetGravity.active) {
     const elapsed=Math.min(100,Math.max(0,now-(magnetGravity.lastOrbitTime ?? now)));
     magnetGravity.lastOrbitTime=now;
     controls.autoRotateSpeed=1.2*elapsed/(1000/60);
   }
-  if(!metalphaAssembly.active && !magnetGravity.active && window.autoRotate && !scriptPlaybackActive) {
+  if(!compalphaLab.active && !metalphaAssembly.active && !magnetGravity.active && window.autoRotate && !scriptPlaybackActive) {
     if (comparisonMode) comparisonVariantRoots.forEach(root => { root.rotation.y += rotateSpeed; });
     else universeGroup.rotation.y += rotateSpeed;
   }
   // === DANÇA ===
-  if(danceEnabled && !metalphaAssembly.active && !magnetGravity.active){
+  if(danceEnabled && !compalphaLab.active && !metalphaAssembly.active && !magnetGravity.active){
     danceTime += 0.016; // ~60fps * freq via compute
     // Atualiza geometrias com nova posição dançante
     updateLocalGeometries();
   }
 
-    if (riRunning && !metalphaAssembly.active && !magnetGravity.active) {
+    if (riRunning && !compalphaLab.active && !metalphaAssembly.active && !magnetGravity.active) {
     riAnimatedCircles.forEach(circle => {
       if (!circle.visible || !circle.userData.ri) return;
       const state = circle.userData.ri;
@@ -7899,7 +8276,7 @@ function animate(now = performance.now()){
   }
   if (comparisonMode) comparisonControls[comparisonActiveView]?.update();
   else {
-    if(pairMode && !metalphaAssembly.active && !magnetGravity.active && !bodyEditor.active) controls.target.set(0,0,0);
+    if(pairMode && !compalphaLab.active && !metalphaAssembly.active && !magnetGravity.active && !bodyEditor.active) controls.target.set(0,0,0);
     controls.update();
   }
 
@@ -8045,7 +8422,7 @@ let layoutFrame=null;
 function refreshPresentationFrame(){
   if(layoutFrame)cancelAnimationFrame(layoutFrame);
   layoutFrame=requestAnimationFrame(()=>{
-    if(pairMode && !window.metalphaAssembly?.active && !pairTransitionAnimation && !scriptPlaybackActive)fitPairCamera(pairCameraAllLayers);
+    if(pairMode && !window.compalphaLab?.active && !window.metalphaAssembly?.active && !pairTransitionAnimation && !scriptPlaybackActive)fitPairCamera(pairCameraAllLayers);
   });
 }
 // Overlay changes do not move or zoom the pair. Reframe only on viewport resize.
