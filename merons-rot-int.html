@@ -2728,7 +2728,9 @@ function renderRecordingFrame(now = performance.now(), force = false) {
       sourceOpacity * profile.ciOpacityBoost[layerIndex]
     );
     uniforms.resolution.value.set(profile.width, profile.height);
-    uniforms.lineWidth.value = profile.ciLineWidth;
+    uniforms.lineWidth.value = sourceLine.userData.lightFilament
+      ? FILAMENT_CI_LINE_WIDTH * Math.min(profile.width, profile.height) / 1080
+      : profile.ciLineWidth;
     uniforms.luminanceLift.value = profile.ciLuminanceLift;
     uniforms.nearPlane.value = recordingCamera.near;
     wideLine.visible = energyLine ? energyLine.visible : sourceLine.visible;
@@ -3505,7 +3507,13 @@ let recordingCIPairs = [];
 // geométrica / de cor / opacidade, mas fica oculta: o que se vê é a fita
 // difusa abaixo. Nenhum outro elemento (arestas do Méron, tríades, faces,
 // eixo, RI, etc.) usa este material.
-const ENERGY_CI_LINE_WIDTH = 2.6; // meia-largura em px do buffer de desenho
+const ENERGY_CI_LINE_WIDTH = 2.6; // largura original em px CSS
+// Experimental light filament: only the lone Metalpha at 12 meridians.
+// Its luminous core is narrow; a wider Gaussian falloff creates the soft aura.
+const FILAMENT_CI_LINE_WIDTH = 16.0;
+function useMetalphaLightFilament(meronIndex, meridianCount) {
+  return meronIndex === 0 && currentMeronCount === 1 && !pairMode && meridianCount === 12;
+}
 let energyCIGeometryCache = new WeakMap();
 let energyCIMaterialCache = [];
 let energyCIPairs = [];
@@ -3612,21 +3620,24 @@ function getRecordingWideGeometry(sourceGeometry) {
   return geometry;
 }
 
-function getRecordingWideMaterial(layerIndex) {
-  if (recordingWideMaterialCache[layerIndex]) return recordingWideMaterialCache[layerIndex];
+function getRecordingWideMaterial(layerIndex, lightFilament = false) {
+  const cacheIndex = layerIndex + (lightFilament ? LAYER_DEFS.length : 0);
+  if (recordingWideMaterialCache[cacheIndex]) return recordingWideMaterialCache[cacheIndex];
 
   const material = new THREE.ShaderMaterial({
     uniforms: {
       lineColor: { value: new THREE.Color(LAYER_DEFS[layerIndex].cor) },
       lineOpacity: { value: LAYER_DEFS[layerIndex].opacidade },
       resolution: { value: new THREE.Vector2(1920, 1080) },
-      lineWidth: { value: 2 },
+      lineWidth: { value: lightFilament ? FILAMENT_CI_LINE_WIDTH : 2 },
+      filamentProfile: { value: lightFilament ? 1.0 : 0.0 },
       luminanceLift: { value: 0 },
       nearPlane: { value: 0.1 }
     },
     vertexShader: `
       uniform vec2 resolution;
       uniform float lineWidth;
+      uniform float filamentProfile;
       uniform float nearPlane;
       attribute vec3 instanceStart;
       attribute vec3 instanceEnd;
@@ -3665,7 +3676,9 @@ function getRecordingWideMaterial(layerIndex) {
         vec4 clipPoint = useEnd ? endClip : startClip;
         vec2 pointNdc = useEnd ? endNdc : startNdc;
         float endpointDirection = useEnd ? 1.0 : -1.0;
-        pointNdc += direction * endpointDirection * lineWidth / resolution;
+        // Keep wide translucent halos from piling up at adjacent segment ends.
+        float capLength = lineWidth * mix(1.0, 0.20, filamentProfile);
+        pointNdc += direction * endpointDirection * capLength / resolution;
         pointNdc += normal * position.x * lineWidth / resolution;
         clipPoint.xy = pointNdc * clipPoint.w;
 
@@ -3676,6 +3689,7 @@ function getRecordingWideMaterial(layerIndex) {
     fragmentShader: `
       uniform vec3 lineColor;
       uniform float lineOpacity;
+      uniform float filamentProfile;
       uniform float luminanceLift;
       varying float vAcross;
       varying float vDiscard;
@@ -3685,14 +3699,27 @@ function getRecordingWideMaterial(layerIndex) {
         // Mesma queda difusa das linhas de energia da vista interativa:
         // núcleo brilhante + halo suave, indo a zero na borda (sem corte seco).
         float d = abs(vAcross);
-        float halo = pow(max(0.0, 1.0 - d * d), 1.7);
-        float core = exp(-d * d * 9.0);
-        float energyAlpha = halo * 0.85 + core * 0.45;
-        if (energyAlpha <= 0.001) discard;
-        float luminance = dot(lineColor, vec3(0.2126, 0.7152, 0.0722));
-        vec3 resilientColor = mix(lineColor, vec3(1.0), luminanceLift * (1.0 - luminance));
-        resilientColor = mix(resilientColor, vec3(1.0), (1.0 - d) * 0.15);
-        gl_FragColor = vec4(resilientColor, lineOpacity * energyAlpha);
+        if (filamentProfile > 0.5) {
+          // Bright colored core with two soft falloffs. Keep the layer hue
+          // and inherited opacity; avoid additive blending at the Alpha Point.
+          float coreLight = exp(-d * d * 34.0);
+          float innerGlow = exp(-d * d * 9.0);
+          float outerGlow = exp(-d * d * 2.8);
+          float feather = 1.0 - smoothstep(0.62, 1.0, d);
+          float filamentAlpha = lineOpacity * feather *
+            (1.30 * coreLight + 0.40 * innerGlow + 0.17 * outerGlow);
+          vec3 filamentColor = mix(lineColor, vec3(1.0), coreLight * 0.14);
+          gl_FragColor = vec4(filamentColor, clamp(filamentAlpha, 0.0, 1.0));
+        } else {
+          float halo = pow(max(0.0, 1.0 - d * d), 1.7);
+          float core = exp(-d * d * 9.0);
+          float energyAlpha = halo * 0.85 + core * 0.45;
+          if (energyAlpha <= 0.001) discard;
+          float luminance = dot(lineColor, vec3(0.2126, 0.7152, 0.0722));
+          vec3 resilientColor = mix(lineColor, vec3(1.0), luminanceLift * (1.0 - luminance));
+          resilientColor = mix(resilientColor, vec3(1.0), (1.0 - d) * 0.15);
+          gl_FragColor = vec4(resilientColor, lineOpacity * energyAlpha);
+        }
         #include <tonemapping_fragment>
         #include <encodings_fragment>
       }
@@ -3702,7 +3729,7 @@ function getRecordingWideMaterial(layerIndex) {
     depthWrite: false
   });
 
-  recordingWideMaterialCache[layerIndex] = material;
+  recordingWideMaterialCache[cacheIndex] = material;
   return material;
 }
 
@@ -3744,20 +3771,23 @@ function getEnergyCIGeometry(sourceGeometry) {
   return geometry;
 }
 
-function getEnergyCIMaterial(layerIndex) {
-  if (energyCIMaterialCache[layerIndex]) return energyCIMaterialCache[layerIndex];
+function getEnergyCIMaterial(layerIndex, lightFilament = false) {
+  const cacheIndex = layerIndex + (lightFilament ? LAYER_DEFS.length : 0);
+  if (energyCIMaterialCache[cacheIndex]) return energyCIMaterialCache[cacheIndex];
 
   const material = new THREE.ShaderMaterial({
     uniforms: {
       lineColor: { value: new THREE.Color(LAYER_DEFS[layerIndex].cor) },
       lineOpacity: { value: LAYER_DEFS[layerIndex].opacidade },
       resolution: { value: new THREE.Vector2(1920, 1080) },
-      lineWidth: { value: ENERGY_CI_LINE_WIDTH },
+      lineWidth: { value: lightFilament ? FILAMENT_CI_LINE_WIDTH : ENERGY_CI_LINE_WIDTH },
+      filamentProfile: { value: lightFilament ? 1.0 : 0.0 },
       nearPlane: { value: 0.1 }
     },
     vertexShader: `
       uniform vec2 resolution;
       uniform float lineWidth;
+      uniform float filamentProfile;
       uniform float nearPlane;
       attribute vec3 instanceStart;
       attribute vec3 instanceEnd;
@@ -3796,7 +3826,9 @@ function getEnergyCIMaterial(layerIndex) {
         vec4 clipPoint = useEnd ? endClip : startClip;
         vec2 pointNdc = useEnd ? endNdc : startNdc;
         float endpointDirection = useEnd ? 1.0 : -1.0;
-        pointNdc += direction * endpointDirection * lineWidth / resolution;
+        // Keep wide translucent halos from piling up at adjacent segment ends.
+        float capLength = lineWidth * mix(1.0, 0.20, filamentProfile);
+        pointNdc += direction * endpointDirection * capLength / resolution;
         pointNdc += normal * position.x * lineWidth / resolution;
         clipPoint.xy = pointNdc * clipPoint.w;
 
@@ -3807,18 +3839,32 @@ function getEnergyCIMaterial(layerIndex) {
     fragmentShader: `
       uniform vec3 lineColor;
       uniform float lineOpacity;
+      uniform float filamentProfile;
       varying float vAcross;
       varying float vDiscard;
 
       void main() {
         if (vDiscard > 0.5) discard;
         float d = abs(vAcross);
-        float halo = pow(max(0.0, 1.0 - d * d), 1.7);
-        float core = exp(-d * d * 9.0);
-        float energyAlpha = halo * 0.85 + core * 0.45;
-        if (energyAlpha <= 0.001) discard;
-        vec3 energyColor = mix(lineColor, vec3(1.0), (1.0 - d) * 0.22);
-        gl_FragColor = vec4(energyColor, lineOpacity * energyAlpha);
+        if (filamentProfile > 0.5) {
+          // Bright colored core with two soft falloffs. Keep the layer hue
+          // and inherited opacity; avoid additive blending at the Alpha Point.
+          float coreLight = exp(-d * d * 34.0);
+          float innerGlow = exp(-d * d * 9.0);
+          float outerGlow = exp(-d * d * 2.8);
+          float feather = 1.0 - smoothstep(0.62, 1.0, d);
+          float filamentAlpha = lineOpacity * feather *
+            (1.30 * coreLight + 0.40 * innerGlow + 0.17 * outerGlow);
+          vec3 filamentColor = mix(lineColor, vec3(1.0), coreLight * 0.14);
+          gl_FragColor = vec4(filamentColor, clamp(filamentAlpha, 0.0, 1.0));
+        } else {
+          float halo = pow(max(0.0, 1.0 - d * d), 1.7);
+          float core = exp(-d * d * 9.0);
+          float energyAlpha = halo * 0.85 + core * 0.45;
+          if (energyAlpha <= 0.001) discard;
+          vec3 energyColor = mix(lineColor, vec3(1.0), (1.0 - d) * 0.22);
+          gl_FragColor = vec4(energyColor, lineOpacity * energyAlpha);
+        }
         #include <tonemapping_fragment>
         #include <encodings_fragment>
       }
@@ -3828,7 +3874,7 @@ function getEnergyCIMaterial(layerIndex) {
     depthWrite: false
   });
 
-  energyCIMaterialCache[layerIndex] = material;
+  energyCIMaterialCache[cacheIndex] = material;
   return material;
 }
 
@@ -3836,7 +3882,7 @@ function createEnergyCIMesh(sourceLine, layerIndex) {
   if (sourceLine.userData.energyLine) return sourceLine.userData.energyLine;
   const energyLine = new THREE.Mesh(
     getEnergyCIGeometry(sourceLine.geometry),
-    getEnergyCIMaterial(layerIndex)
+    getEnergyCIMaterial(layerIndex, sourceLine.userData.lightFilament === true)
   );
   energyLine.name = 'energyCI';
   energyLine.visible = true;
@@ -3852,11 +3898,13 @@ function syncEnergyCILines() {
   const size = renderer.getDrawingBufferSize(new THREE.Vector2());
   const pixelRatio = renderer.getPixelRatio();
   const layerMaterials = sharedCompalphaResources ? sharedCompalphaResources.layerMaterials : null;
-  energyCIMaterialCache.forEach((material, layerIndex) => {
+  energyCIMaterialCache.forEach((material, cacheIndex) => {
     if (!material) return;
+    const layerIndex = cacheIndex % LAYER_DEFS.length;
     const uniforms = material.uniforms;
     uniforms.resolution.value.set(Math.max(1, size.x), Math.max(1, size.y));
-    uniforms.lineWidth.value = ENERGY_CI_LINE_WIDTH * pixelRatio;
+    uniforms.lineWidth.value = (uniforms.filamentProfile.value > 0.5
+      ? FILAMENT_CI_LINE_WIDTH : ENERGY_CI_LINE_WIDTH) * pixelRatio;
     const srcMat = layerMaterials && layerMaterials[layerIndex];
     if (srcMat) {
       uniforms.lineColor.value.copy(srcMat.color);
@@ -3870,7 +3918,7 @@ function createRecordingWideCIMesh(sourceLine, layerIndex) {
   if (sourceLine.userData.recordingWideLine) return sourceLine.userData.recordingWideLine;
   const wideLine = new THREE.Mesh(
     getRecordingWideGeometry(sourceLine.geometry),
-    getRecordingWideMaterial(layerIndex)
+    getRecordingWideMaterial(layerIndex, sourceLine.userData.lightFilament === true)
   );
   wideLine.name = 'recordingWideCI';
   wideLine.visible = false;
@@ -3925,7 +3973,7 @@ function getSharedCompalphaResources() {
   return sharedCompalphaResources;
 }
 
-function buildCompalpha(index, meridianCount) {
+function buildCompalpha(index, meridianCount, meronIndex = 0) {
   const group = new THREE.Group();
   group.name = `compalpha-${index + 1}`;
   group.userData.compalphaIndex = index;
@@ -3938,6 +3986,7 @@ function buildCompalpha(index, meridianCount) {
     const sourceLine = new THREE.LineSegments(getMeridianGeometry(meridianCount, li, ld), mat);
     sourceLine.name = 'ciMeridians';
     sourceLine.userData.ciLayerIndex = li;
+    sourceLine.userData.lightFilament = useMetalphaLightFilament(meronIndex, meridianCount);
     // A linha fina original fica oculta: ela segue como fonte geométrica /
     // de cor e opacidade, mas o que se vê é a fita difusa de energia.
     sourceLine.visible = false;
@@ -4287,7 +4336,7 @@ function buildMeronGroup(meronIndex = 0) {
   };
 
   for(let i=0; i<12; i++){
-    const comp = buildCompalpha(i, currentMeridians);
+    const comp = buildCompalpha(i, currentMeridians, meronIndex);
     group.add(comp);
     compalphas.push(comp);
     group.userData.localComps.push(comp);
