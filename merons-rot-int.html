@@ -1022,7 +1022,7 @@ body.pair-mode.magnet-gravity-active #panel:not(.minimized) { top:16px!important
             <button type="button" id="maScatter" class="force-action">Scatter again</button>
           </div>
           <div id="maFreeStats" class="mono text-[11px] text-[#a6b2ca] mt-3" style="white-space:pre-line"></div>
-          <div class="panel-note mt-2">Blue links: 0.8–1.2 DM; white links: 0.2–0.6 DM. Distance-only potential from the reference experiment; Eα directions are illustrative. No target structure is imposed.</div>
+          <div class="panel-note mt-2">Experimental angular IG: blue = favorable orientation within 1.2 DM; white = unfavorable orientation or near the IMC limit. Eα directions evolve under torque; Pa–Pa cannot be less than D(IMC). No target structure is imposed.</div>
         </div>
         <div id="maGuidedNote" class="panel-note mt-2">Prescribed geometric assembly; incomplete triads use tentative docking positions.</div>
       </div>
@@ -7295,7 +7295,7 @@ const bodyEditor = (() => {
 
 // Progressive Metalpha construction. Uses the same toroids, filament shader,
 // CI layer colors, and final vertex/axis geometry as the normal Meronic Builder.
-// The free test reproduces the supplied distance-only potential separately.
+// The free test uses an experimental orientation-dependent interaction and an IMC exclusion distance.
 const metalphaAssembly = (() => {
   const $ = id => document.getElementById(id);
   const root = new THREE.Group();
@@ -7319,7 +7319,8 @@ const metalphaAssembly = (() => {
   let count=1, triadMode=false, mode='guided', paused=false, playing=false, nextAt=0;
   let transition=null, particles=[], freeTime=0, freeStats=null, lastNow=0, accumulator=0, lastReadout=0;
   let unit=1.7320508075688772;
-  const motionMs=1250, intervalMs=1900, dt=.02, damping=.97;
+  const motionMs=1250, intervalMs=1900, dt=.01;
+  const linearDamping=Math.exp(-2.8*dt), angularDamping=Math.exp(-4.5*dt), rotationalInertia=.13;
 
   function makeLineBuffer(color,opacity){
     const geometry = new THREE.BufferGeometry();
@@ -7396,7 +7397,7 @@ const metalphaAssembly = (() => {
     $('maPlay').classList.remove('active');
   }
   function stageDescription(){
-    if(mode==='free')return count+' Cα · free relaxation of the reference potential';
+    if(mode==='free')return count+' Cα · free relaxation with angular IG';
     if(count===1)return '1 Cα · isolated Compalpha';
     if(count===2)return '2 Cα · joined pair, Alpha Axes at 90°';
     if(count===3)return '3 Cα · first Alpha Triad, axes at 60° (acute angle)';
@@ -7470,25 +7471,54 @@ const metalphaAssembly = (() => {
     transition=animate&&n>1?{start:performance.now(),starts,targets}:null;
     syncUi();updateLinks();fit(true);
   }
-  // Reproduce the source's isotropic pair potential and radial derivative.
-  // Simulation coordinates are in DM; the display converts them to existing
-  // Meronic Builder spacing with one uniform scale.
-  function solve(positions){
-    const forces=positions.map(()=>new THREE.Vector3());
-    let energy=0,neighbors=0,totalForce=0;
-    for(let i=0;i<positions.length;i++)for(let j=i+1;j<positions.length;j++){
-      const delta=positions[i].clone().sub(positions[j]),actual=delta.length(),r=Math.max(.18,actual);
-      const inv=1/r,rep=.8*Math.pow(.3*inv,4),w=Math.exp(-Math.pow((r-1)/.6,2)),attr=-1.5*inv*inv*w;
-      energy+=rep+attr;
-      const dRep=-4*rep/r,dInv=-2*inv*inv*inv,dWeight=-2*(r-1)*w/.36;
-      const dAttr=-1.5*(dInv*w+inv*inv*dWeight);
-      const magnitude=THREE.MathUtils.clamp(-(dRep+dAttr),-80,80);
-      delta.multiplyScalar(magnitude/r);
-      forces[i].add(delta);forces[j].sub(delta);
-      if(actual>=.8&&actual<=1.2)neighbors++;
+  // Experimental orientation-dependent Rotating Interaction.
+  // No target arrangement is encoded here: every Eα direction is dynamic.
+  // A geometrical angular factor is maximal for coaxial head-to-tail axes
+  // and changes sign for reversed axes. Force and torque are derivatives
+  // of the same trial potential, not a validated physical law of the MM.
+  const minPaDistance=IC_DIAMETERS[0], interactionDistance=IC_DIAMETERS[1];
+  const contactDistance=minPaDistance+1e-7;
+  function randomAxis(){
+    const z=Math.random()*2-1,phi=Math.random()*2*Math.PI,r=Math.sqrt(Math.max(0,1-z*z));
+    return new THREE.Vector3(r*Math.cos(phi),r*Math.sin(phi),z);
+  }
+  function angularAgreement(a,b,n){
+    return THREE.MathUtils.clamp((3*a.dot(n)*b.dot(n)-a.dot(b))*.5,-1,1);
+  }
+  function solve(list){
+    const forces=list.map(()=>new THREE.Vector3()),torques=list.map(()=>new THREE.Vector3());
+    let energy=0,neighbors=0,totalForce=0,totalTorque=0,minDistance=Infinity,pairAgreement=null;
+    for(let i=0;i<list.length;i++)for(let j=i+1;j<list.length;j++){
+      const a=list[i].axis,b=list[j].axis,delta=list[j].pos.clone().sub(list[i].pos);
+      const actual=delta.length(),r=Math.max(minPaDistance,actual);
+      const n=actual>1e-12?delta.multiplyScalar(1/actual):new THREE.Vector3(1,0,0);
+      minDistance=Math.min(minDistance,actual);
+      const an=a.dot(n),bn=b.dot(n),c=angularAgreement(a,b,n);
+      if(list.length===2)pairAgreement=c;
+      // Keep the reference Gaussian attraction and quartic repulsion, but
+      // scale the latter by the actual IMC diameter. A weak inverse-distance
+      // tail lets separated Ca still interact; its radial force is ~1/r².
+      const rep=.8*Math.pow(minPaDistance/r,4),dRep=-4*rep/r;
+      const width=.6*interactionDistance,g=Math.exp(-Math.pow((r-interactionDistance)/width,2));
+      const dg=-2*(r-interactionDistance)*g/(width*width),q=interactionDistance/r;
+      const J=1.5*(.8*q*q*g+.2*q);
+      const dJ=1.5*(.8*q*q*(dg-2*g/r)-.2*q/r);
+      energy+=rep-J*c;
+      // grad_n(C) projected onto the plane perpendicular to the PA–PA line.
+      const tangent=a.clone().multiplyScalar(1.5*bn).addScaledVector(b,1.5*an);
+      tangent.addScaledVector(n,-tangent.dot(n));
+      const force=n.clone().multiplyScalar(dRep-dJ*c).addScaledVector(tangent,-J/r);
+      // F_i = grad_delta(U), F_j = -F_i; equal and opposite.
+      const magnitude=force.length();if(magnitude>60)force.multiplyScalar(60/magnitude);
+      forces[i].add(force);forces[j].sub(force);
+      // tau_i = -Eα_i × dU/dEα_i, with U = rep - J*C.
+      torques[i].add(a.clone().cross(n.clone().multiplyScalar(3*bn).sub(b)).multiplyScalar(J*.5));
+      torques[j].add(b.clone().cross(n.clone().multiplyScalar(3*an).sub(a)).multiplyScalar(J*.5));
+      if(actual>=.8*interactionDistance&&actual<=1.2*interactionDistance)neighbors++;
     }
     forces.forEach(force=>totalForce+=force.length());
-    return {forces,energy,neighbors,totalForce};
+    torques.forEach(torque=>totalTorque+=torque.length());
+    return {forces,torques,energy,neighbors,totalForce,totalTorque,minDistance,pairAgreement};
   }
   function centerParticles(){
     if(!particles.length)return;
@@ -7496,21 +7526,70 @@ const metalphaAssembly = (() => {
     const velocity=particles.reduce((v,p)=>v.add(p.vel),new THREE.Vector3()).divideScalar(particles.length);
     particles.forEach(p=>{p.pos.sub(center);p.vel.sub(velocity)});
   }
+  function closestPaDistance(){
+    let minimum=Infinity;
+    for(let i=0;i<particles.length;i++)for(let j=i+1;j<particles.length;j++)minimum=Math.min(minimum,particles[i].pos.distanceTo(particles[j].pos));
+    return minimum;
+  }
+  function enforceMinimumSpacing(){
+    if(particles.length<2)return;
+    // Symmetric hard distance projection. Iterate since a correction of one
+    // pair can interfere with another. This is independent of force strength.
+    for(let sweep=0;sweep<40;sweep++){
+      let corrected=false;
+      for(let i=0;i<particles.length;i++)for(let j=i+1;j<particles.length;j++){
+        const a=particles[i],b=particles[j],delta=b.pos.clone().sub(a.pos),r=delta.length();
+        if(r>=contactDistance)continue;
+        corrected=true;
+        const direction=r>1e-12?delta.multiplyScalar(1/r):randomAxis();
+        const penetration=(contactDistance-r)*.5;
+        a.pos.addScaledVector(direction,-penetration);b.pos.addScaledVector(direction,penetration);
+      }
+      if(!corrected)break;
+    }
+    // Guarantee the lower bound even for a tightly packed multi-contact
+    // cluster where the iterative solver has a small residual.
+    let minimum=closestPaDistance();
+    if(minimum<contactDistance&&minimum>1e-12){
+      const center=particles.reduce((v,p)=>v.add(p.pos),new THREE.Vector3()).divideScalar(particles.length);
+      const scale=contactDistance/minimum*(1+1e-10);
+      particles.forEach(p=>p.pos.sub(center).multiplyScalar(scale).add(center));
+    }
+    // Remove inward normal velocity at contacts instead of letting Ca
+    // repeatedly penetrate and rebound. Tangential velocity is preserved.
+    for(let sweep=0;sweep<3;sweep++)for(let i=0;i<particles.length;i++)for(let j=i+1;j<particles.length;j++){
+      const a=particles[i],b=particles[j],delta=b.pos.clone().sub(a.pos),r=delta.length();
+      if(r>contactDistance+1e-5||r<1e-12)continue;
+      const n=delta.multiplyScalar(1/r),normalVelocity=b.vel.clone().sub(a.vel).dot(n);
+      if(normalVelocity<0){
+        a.vel.addScaledVector(n,normalVelocity*.5);
+        b.vel.addScaledVector(n,-normalVelocity*.5);
+      }
+    }
+  }
   function particle(){
     let position;
-    for(let attempt=0;attempt<30;attempt++){
-      position=new THREE.Vector3((Math.random()-.5)*4,(Math.random()-.5)*4,(Math.random()-.5)*4);
-      if(particles.every(p=>p.pos.distanceTo(position)>.4))break;
+    // The two-Ca experiment starts within visible interaction range, with
+    // independent random polarities; their final positions are never set.
+    if(particles.length===1){
+      position=particles[0].pos.clone().addScaledVector(randomAxis(),(1.25+.40*Math.random())*interactionDistance);
+    }else{
+      for(let attempt=0;attempt<100;attempt++){
+        position=new THREE.Vector3((Math.random()-.5)*3.2,(Math.random()-.5)*3.2,(Math.random()-.5)*3.2).multiplyScalar(interactionDistance);
+        if(particles.every(p=>p.pos.distanceTo(position)>minPaDistance*1.25))break;
+      }
     }
-    return {pos:position,vel:new THREE.Vector3(),acc:new THREE.Vector3()};
+    return {pos:position,vel:new THREE.Vector3(),acc:new THREE.Vector3(),axis:randomAxis(),omega:new THREE.Vector3(),torque:new THREE.Vector3()};
   }
   function drawFree(){
     for(let i=0;i<count;i++){
       items[i].position.copy(particles[i].pos).multiplyScalar(unit);
-      const axis=particles[i].pos.clone().negate();
-      if(axis.lengthSq()>1e-8)items[i].quaternion.setFromUnitVectors(zAxis,axis.normalize());
-      else items[i].quaternion.setFromUnitVectors(zAxis,finalAxes[i]);
+      items[i].quaternion.setFromUnitVectors(zAxis,particles[i].axis);
     }
+  }
+  function refreshForces(){
+    freeStats=solve(particles);
+    particles.forEach((p,i)=>{p.acc.copy(freeStats.forces[i]);p.torque.copy(freeStats.torques[i]);});
   }
   function prepareFree(n,scatter=false){
     build();
@@ -7518,19 +7597,23 @@ const metalphaAssembly = (() => {
     if(scatter){particles=[];freeTime=0;paused=false;}
     particles=particles.slice(0,n);
     while(particles.length<n)particles.push(particle());
-    centerParticles();
-    freeStats=solve(particles.map(p=>p.pos));
-    particles.forEach((p,i)=>p.acc.copy(freeStats.forces[i]));
+    centerParticles();enforceMinimumSpacing();centerParticles();refreshForces();
     lastNow=0;accumulator=0;drawFree();syncVisible();syncUi();updateLinks();fit(true);readout(true);
   }
   function integrate(){
-    for(const p of particles)p.pos.addScaledVector(p.vel,dt).addScaledVector(p.acc,.5*dt*dt);
-    const stats=solve(particles.map(p=>p.pos));
-    particles.forEach((p,i)=>{
-      p.vel.addScaledVector(p.acc,.5*dt).addScaledVector(stats.forces[i],.5*dt).multiplyScalar(damping);
-      p.acc.copy(stats.forces[i]);
-    });
-    centerParticles();freeStats=stats;freeTime+=dt;
+    const rotation=new THREE.Quaternion();
+    for(const p of particles){
+      p.vel.addScaledVector(p.acc,dt).multiplyScalar(linearDamping);
+      p.pos.addScaledVector(p.vel,dt);
+      // Angular acceleration from the interaction torque, with finite
+      // rotational inertia and damping. No artificial axis targeting.
+      p.omega.addScaledVector(p.torque,dt/rotationalInertia).multiplyScalar(angularDamping);
+      p.omega.addScaledVector(p.axis,-p.omega.dot(p.axis));
+      const speed=p.omega.length();if(speed>10)p.omega.multiplyScalar(10/speed);
+      const w=p.omega.length();
+      if(w>1e-10)p.axis.applyQuaternion(rotation.setFromAxisAngle(p.omega.clone().multiplyScalar(1/w),w*dt)).normalize();
+    }
+    enforceMinimumSpacing();centerParticles();refreshForces();freeTime+=dt;
   }
   function setCount(n,animate=true){
     n=Math.max(1,Math.min(12,Math.round(n)));
@@ -7546,8 +7629,15 @@ const metalphaAssembly = (() => {
     const adjacency=Array.from({length:count},()=>Array(count).fill(false));
     for(let i=0;i<count;i++)for(let j=i+1;j<count;j++){
       const a=items[i].position,b=items[j].position,d=a.distanceTo(b)/unit;
-      if(d>=.8&&d<=1.2){adjacency[i][j]=adjacency[j][i]=true;writePoint(mc,m++,a);writePoint(mc,m++,b);}
-      else if(mode==='free'&&d>=.2&&d<=.6){writePoint(imc,w++,a);writePoint(imc,w++,b);}
+      if(mode==='free'){
+        if(d>=.8*interactionDistance&&d<=1.2*interactionDistance)adjacency[i][j]=adjacency[j][i]=true;
+        if(d<=1.2*interactionDistance&&particles[i]&&particles[j]){
+          const direction=b.clone().sub(a).normalize();
+          const agreement=angularAgreement(particles[i].axis,particles[j].axis,direction);
+          if(d<=minPaDistance+.05*interactionDistance||agreement<-.05){writePoint(imc,w++,a);writePoint(imc,w++,b);}
+          else if(agreement>.05){writePoint(mc,m++,a);writePoint(mc,m++,b);}
+        }
+      }else if(d>=.8&&d<=1.2){adjacency[i][j]=adjacency[j][i]=true;writePoint(mc,m++,a);writePoint(mc,m++,b);}
     }
     const isTriangle=(i,j,k)=>k<count&&adjacency[i][j]&&adjacency[i][k]&&adjacency[j][k];
     function addTriangle(i,j,k){writePoint(face,f++,items[i].position);writePoint(face,f++,items[j].position);writePoint(face,f++,items[k].position);}
@@ -7566,13 +7656,16 @@ const metalphaAssembly = (() => {
     for(const [object,attr,n] of [[links,mc,m],[repulsion,imc,w],[triangles,face,f]]){
       attr.needsUpdate=true;object.geometry.setDrawRange(0,n);
     }
-    const label=mode==='guided'?complete+' complete Alpha Triad'+(complete===1?'':'s')+' · '+m/2+' MC links':m/2+' MC links · '+f/3+' geometric triangles';
+    const label=mode==='guided'?complete+' complete Alpha Triad'+(complete===1?'':'s')+' · '+m/2+' MC links':m/2+' favorable IG links · '+w/2+' repulsive/near-IMC links · '+f/3+' geometric triangles';
     const status=$('maGeometryStatus');if(status.textContent!==label)status.textContent=label;
   }
   function readout(force=false){
     if(mode!=='free'||!freeStats)return;
     const now=performance.now();if(!force&&now-lastReadout<120)return;lastReadout=now;
-    $('maFreeStats').textContent='Potential U: '+freeStats.energy.toFixed(3)+'\nSum |F|: '+freeStats.totalForce.toFixed(3)+'\nTime: '+freeTime.toFixed(2)+' s';
+    const minimum=Number.isFinite(freeStats.minDistance)?freeStats.minDistance.toFixed(4)+' DM':'—';
+    const pair=freeStats.pairAgreement===null?'':'\nN–S angular agreement: '+freeStats.pairAgreement.toFixed(3)+' / +1';
+    $('maFreeStats').textContent='Min. Pa–Pa: '+minimum+'\nIMC limit: '+minPaDistance.toFixed(3)+' DM'+pair+
+      '\nPotential U: '+freeStats.energy.toFixed(3)+'\nSum |F|: '+freeStats.totalForce.toFixed(3)+' · Sum |τ|: '+freeStats.totalTorque.toFixed(3)+'\nTime: '+freeTime.toFixed(2)+' s';
   }
   function switchUnit(useTriads){
     if(triadMode===useTriads)return;
@@ -7634,7 +7727,7 @@ const metalphaAssembly = (() => {
     }else{
       if(!paused){
         if(lastNow)accumulator+=Math.min(.12,Math.max(0,(now-lastNow)/1000));
-        let steps=0;while(accumulator>=dt&&steps<6){integrate();accumulator-=dt;steps++;}
+        let steps=0;while(accumulator>=dt&&steps<12){integrate();accumulator-=dt;steps++;}
         if(steps){drawFree();updateLinks();}
       }
       readout();lastNow=now;
