@@ -1021,6 +1021,22 @@ body.pair-mode.magnet-gravity-active #panel:not(.minimized) { top:16px!important
             <button type="button" id="maPause" class="force-action">Pause</button>
             <button type="button" id="maScatter" class="force-action">Scatter again</button>
           </div>
+          <div class="control-row mt-3">
+            <div class="flex items-center justify-between mb-1">
+              <label for="maPressure" class="text-[11.5px] text-[#a6b2ca]">External Pressure</label>
+              <span id="maPressureValue" class="mono text-[12px] text-[#d6e3ff]">Off</span>
+            </div>
+            <input type="range" id="maPressure" min="0" max="100" value="0" step="5">
+          </div>
+          <div class="control-row mt-2">
+            <div class="flex items-center justify-between mb-1">
+              <label for="maPressureRadius" class="text-[11.5px] text-[#a6b2ca]">Target radius</label>
+              <span id="maPressureRadiusValue" class="mono text-[12px] text-[#d6e3ff]">0.85 DM</span>
+            </div>
+            <input type="range" id="maPressureRadius" min="0.30" max="3.50" value="0.85" step="0.05">
+          </div>
+          <label class="flex items-center gap-2 cursor-pointer mt-2"><input type="checkbox" id="maPressureBoundary" class="check" checked>Show pressure boundary</label>
+          <div class="panel-note mt-2">A soft spherical boundary contracts toward the target radius and pushes only Pa outside it inward. Pressure 0% releases the cluster. Neither vertex positions nor Alpha Axes are prescribed.</div>
           <div id="maFreeStats" class="mono text-[11px] text-[#a6b2ca] mt-3" style="white-space:pre-line"></div>
           <div class="panel-note mt-2">Experimental angular IG: blue = favorable orientation within 1.2 DM; white = unfavorable orientation or near the IMC limit. Eα directions evolve under torque; Pa–Pa cannot be less than D(IMC). No target structure is imposed.</div>
         </div>
@@ -7315,12 +7331,48 @@ const metalphaAssembly = (() => {
       finalAxes[vertexOrder.indexOf(index)] = new THREE.Vector3().crossVectors(normal,radial).normalize();
     });
   });
-  let active=false, saved=null, items=[], links=null, repulsion=null, triangles=null;
+  let active=false, saved=null, items=[], links=null, repulsion=null, triangles=null, pressureBoundary=null;
   let count=1, triadMode=false, mode='guided', paused=false, playing=false, nextAt=0;
   let transition=null, particles=[], freeTime=0, freeStats=null, lastNow=0, accumulator=0, lastReadout=0;
   let unit=1.7320508075688772;
   const motionMs=1250, intervalMs=1900, dt=.01;
   const linearDamping=Math.exp(-2.8*dt), angularDamping=Math.exp(-4.5*dt), rotationalInertia=.13;
+  // Dimensionless confinement control: 100% corresponds to wall stiffness 60.
+  // The radius is measured in DM from the cluster's moving centroid to each Pa.
+  // This is a soft external confinement experiment, not a law of infinite space.
+  let pressureLevel=0, pressureTarget=.85, pressureRadius=.85;
+  const pressureStiffness=60, pressureRate=.22;
+
+  function buildPressureBoundary(){
+    const points=[],segments=96;
+    for(let plane=0;plane<3;plane++)for(let j=0;j<segments;j++){
+      for(const angle of [j*2*Math.PI/segments,(j+1)*2*Math.PI/segments]){
+        const c=Math.cos(angle),s=Math.sin(angle);
+        points.push(plane===0?new THREE.Vector3(c,s,0):plane===1?new THREE.Vector3(c,0,s):new THREE.Vector3(0,c,s));
+      }
+    }
+    const geo=new THREE.BufferGeometry().setFromPoints(points);
+    const object=new THREE.LineSegments(geo,new THREE.LineBasicMaterial({color:0xf7a15d,transparent:true,opacity:.42,depthWrite:false}));
+    object.name='External pressure boundary';
+    object.visible=false;root.add(object);return object;
+  }
+  function clusterRadius(){
+    return particles.reduce((radius,p)=>Math.max(radius,p.pos.length()),0);
+  }
+  function openPressureBoundary(){
+    pressureRadius=Math.max(pressureTarget,clusterRadius()+.10);
+  }
+  function updatePressureBoundary(){
+    if(!pressureBoundary)return;
+    pressureBoundary.visible=mode==='free'&&pressureLevel>0&&$('maPressureBoundary').checked;
+    pressureBoundary.scale.setScalar(unit*pressureRadius);
+  }
+  function advancePressureBoundary(){
+    if(pressureLevel<=0)return;
+    // Slow, frame-rate-independent motion; pause also pauses the wall.
+    const delta=pressureTarget-pressureRadius,step=pressureRate*dt;
+    pressureRadius+=Math.sign(delta)*Math.min(Math.abs(delta),step);
+  }
 
   function makeLineBuffer(color,opacity){
     const geometry = new THREE.BufferGeometry();
@@ -7346,12 +7398,13 @@ const metalphaAssembly = (() => {
     triangles=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({color:0x497cff,transparent:true,opacity:.15,side:THREE.DoubleSide,depthWrite:false}));
     triangles.frustumCulled=false;
     root.add(triangles);
+    pressureBoundary=buildPressureBoundary();
     syncVisible();
   }
   // Called only after the parent renderer has disposed shared caches and the
   // assembly scene's independent line/face buffers exactly once.
   function invalidate(){
-    root.clear();items=[];links=null;repulsion=null;triangles=null;transition=null;
+    root.clear();items=[];links=null;repulsion=null;triangles=null;pressureBoundary=null;transition=null;
   }
   function syncVisible(){
     const toggles=[...document.querySelectorAll('.ma-ci-toggle')];
@@ -7366,6 +7419,7 @@ const metalphaAssembly = (() => {
     if(links)links.visible=$('maBonds').checked;
     if(repulsion)repulsion.visible=mode==='free' && $('maBonds').checked;
     if(triangles)triangles.visible=$('maFaces').checked;
+    updatePressureBoundary();
   }
   function activePositions(n){
     const positions=vertexOrder.slice(0,n).map(index=>basePositions[index].clone().multiplyScalar(unit/110));
@@ -7422,6 +7476,10 @@ const metalphaAssembly = (() => {
     $('maPause').textContent=paused?'Resume':'Pause';
     $('maPause').setAttribute('aria-pressed',String(paused));
     $('maPause').classList.toggle('active',paused);
+    $('maPressure').value=String(pressureLevel);
+    $('maPressureValue').textContent=pressureLevel?pressureLevel+'%':'Off';
+    $('maPressureRadius').value=String(pressureTarget);
+    $('maPressureRadiusValue').textContent=pressureTarget.toFixed(2)+' DM';
   }
   function maxVisibleCI(){
     let radius=0;
@@ -7432,7 +7490,7 @@ const metalphaAssembly = (() => {
   }
   function fit(onlyOut=false){
     if(!active||!items.length)return;
-    const extent=Math.max(unit*.55,...items.slice(0,count).map(comp=>comp.position.length()));
+    const extent=Math.max(unit*.55,...items.slice(0,count).map(comp=>comp.position.length()),pressureBoundary?.visible?unit*pressureRadius:0);
     const radius=extent+Math.max(.55,maxVisibleCI());
     const direction=camera.position.clone().sub(controls.target);
     if(direction.lengthSq()<1e-6)direction.set(1,-1,.75);
@@ -7516,9 +7574,29 @@ const metalphaAssembly = (() => {
       torques[j].add(b.clone().cross(n.clone().multiplyScalar(3*an).sub(a)).multiplyScalar(J*.5));
       if(actual>=.8*interactionDistance&&actual<=1.2*interactionDistance)neighbors++;
     }
+    // The virtual boundary has no preferred direction, pair, axis, or target vertex.
+    // Only Pa outside the spherical pressure boundary receive a radial force.
+    // U_wall = (k/2) max(0, |r_i - centroid| - R)^2. Remove uniform drift
+    // so this moving-centroid confinement acts on the internal geometry alone.
+    let wallEnergy=0,wallForce=0,wallContacts=0;
+    const stiffness=pressureStiffness*pressureLevel/100;
+    if(stiffness>0&&list.length){
+      const center=list.reduce((v,p)=>v.add(p.pos),new THREE.Vector3()).divideScalar(list.length);
+      const net=new THREE.Vector3();
+      list.forEach((p,i)=>{
+        const radial=p.pos.clone().sub(center),r=radial.length(),excess=Math.max(0,r-pressureRadius);
+        if(excess<=0||r<=1e-12)return;
+        const magnitude=stiffness*excess;
+        radial.multiplyScalar(-magnitude/r);
+        forces[i].add(radial);net.add(radial);
+        wallEnergy+=.5*stiffness*excess*excess;wallForce+=magnitude;wallContacts++;
+      });
+      net.divideScalar(list.length);forces.forEach(force=>force.sub(net));
+    }
+    energy+=wallEnergy;
     forces.forEach(force=>totalForce+=force.length());
     torques.forEach(torque=>totalTorque+=torque.length());
-    return {forces,torques,energy,neighbors,totalForce,totalTorque,minDistance,pairAgreement};
+    return {forces,torques,energy,neighbors,totalForce,totalTorque,minDistance,pairAgreement,wallEnergy,wallForce,wallContacts};
   }
   function centerParticles(){
     if(!particles.length)return;
@@ -7586,6 +7664,7 @@ const metalphaAssembly = (() => {
       items[i].position.copy(particles[i].pos).multiplyScalar(unit);
       items[i].quaternion.setFromUnitVectors(zAxis,particles[i].axis);
     }
+    updatePressureBoundary();
   }
   function refreshForces(){
     freeStats=solve(particles);
@@ -7597,7 +7676,9 @@ const metalphaAssembly = (() => {
     if(scatter){particles=[];freeTime=0;paused=false;}
     particles=particles.slice(0,n);
     while(particles.length<n)particles.push(particle());
-    centerParticles();enforceMinimumSpacing();centerParticles();refreshForces();
+    centerParticles();enforceMinimumSpacing();centerParticles();
+    if(scatter)openPressureBoundary();
+    refreshForces();
     lastNow=0;accumulator=0;drawFree();syncVisible();syncUi();updateLinks();fit(true);readout(true);
   }
   function integrate(){
@@ -7613,7 +7694,7 @@ const metalphaAssembly = (() => {
       const w=p.omega.length();
       if(w>1e-10)p.axis.applyQuaternion(rotation.setFromAxisAngle(p.omega.clone().multiplyScalar(1/w),w*dt)).normalize();
     }
-    enforceMinimumSpacing();centerParticles();refreshForces();freeTime+=dt;
+    enforceMinimumSpacing();centerParticles();advancePressureBoundary();refreshForces();freeTime+=dt;
   }
   function setCount(n,animate=true){
     n=Math.max(1,Math.min(12,Math.round(n)));
@@ -7664,7 +7745,20 @@ const metalphaAssembly = (() => {
     const now=performance.now();if(!force&&now-lastReadout<120)return;lastReadout=now;
     const minimum=Number.isFinite(freeStats.minDistance)?freeStats.minDistance.toFixed(4)+' DM':'—';
     const pair=freeStats.pairAgreement===null?'':'\nN–S angular agreement: '+freeStats.pairAgreement.toFixed(3)+' / +1';
+    const confinement=pressureLevel>0?'\nBoundary radius: '+pressureRadius.toFixed(3)+' DM\nPa outside boundary: '+freeStats.wallContacts+' / '+count+' · Wall |F|: '+freeStats.wallForce.toFixed(3):'\nExternal pressure: Off';
+    // Relative nearest-neighbor diagnostic only; it does not influence motion.
+    let proximity='';
+    if(particles.length>1&&Number.isFinite(freeStats.minDistance)){
+      const degree=particles.map(()=>0);let pairs=0;
+      const cutoff=1.14*freeStats.minDistance;
+      for(let i=0;i<particles.length;i++)for(let j=i+1;j<particles.length;j++){
+        if(particles[i].pos.distanceTo(particles[j].pos)<=cutoff){degree[i]++;degree[j]++;pairs++;}
+      }
+      const low=Math.min(...degree),high=Math.max(...degree);
+      proximity='\nNear pairs (≤1.14 × min.): '+pairs+'\nNear neighbors per Cα: '+low+(high===low?'':'–'+high);
+    }
     $('maFreeStats').textContent='Min. Pa–Pa: '+minimum+'\nIMC limit: '+minPaDistance.toFixed(3)+' DM'+pair+
+      '\nCluster radius: '+clusterRadius().toFixed(3)+' DM'+confinement+proximity+
       '\nPotential U: '+freeStats.energy.toFixed(3)+'\nSum |F|: '+freeStats.totalForce.toFixed(3)+' · Sum |τ|: '+freeStats.totalTorque.toFixed(3)+'\nTime: '+freeTime.toFixed(2)+' s';
   }
   function switchUnit(useTriads){
@@ -7750,6 +7844,19 @@ const metalphaAssembly = (() => {
   $('maFree').onclick=()=>switchMode('free');
   $('maPause').onclick=()=>{paused=!paused;lastNow=0;accumulator=0;syncUi();};
   $('maScatter').onclick=()=>{prepareFree(count,true);fit();};
+  $('maPressure').oninput=e=>{
+    const previous=pressureLevel;
+    pressureLevel=THREE.MathUtils.clamp(Number(e.target.value)||0,0,100);
+    if(previous===0&&pressureLevel>0)openPressureBoundary();
+    updatePressureBoundary();refreshForces();syncUi();readout(true);
+    if(previous===0&&pressureLevel>0)fit(true);
+  };
+  $('maPressureRadius').oninput=e=>{
+    pressureTarget=THREE.MathUtils.clamp(Number(e.target.value)||.85,.30,3.50);
+    if(pressureLevel===0)pressureRadius=pressureTarget;
+    updatePressureBoundary();syncUi();readout(true);
+  };
+  $('maPressureBoundary').onchange=()=>{updatePressureBoundary();if(pressureBoundary?.visible)fit(true);};
   ['maAxes','maBonds','maFaces','maLabels'].forEach(id=>$(id).onchange=()=>syncVisible());
   document.querySelectorAll('.ma-ci-toggle').forEach(cb=>cb.onchange=()=>{syncVisible();fit();});
   $('maFit').onclick=()=>fit();
