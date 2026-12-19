@@ -3510,7 +3510,7 @@ let recordingCIPairs = [];
 const ENERGY_CI_LINE_WIDTH = 2.6; // largura original em px CSS
 // Experimental light filament: only the lone Metalpha at 12 meridians.
 // Its luminous core is narrow; a wider Gaussian falloff creates the soft aura.
-const FILAMENT_CI_LINE_WIDTH = 16.0;
+const FILAMENT_CI_LINE_WIDTH = 28.0;
 function useMetalphaLightFilament(meronIndex, meridianCount) {
   return meronIndex === 0 && currentMeronCount === 1 && !pairMode && meridianCount === 12;
 }
@@ -3677,7 +3677,7 @@ function getRecordingWideMaterial(layerIndex, lightFilament = false) {
         vec2 pointNdc = useEnd ? endNdc : startNdc;
         float endpointDirection = useEnd ? 1.0 : -1.0;
         // Keep wide translucent halos from piling up at adjacent segment ends.
-        float capLength = lineWidth * mix(1.0, 0.20, filamentProfile);
+        float capLength = lineWidth * mix(1.0, 0.115, filamentProfile);
         pointNdc += direction * endpointDirection * capLength / resolution;
         pointNdc += normal * position.x * lineWidth / resolution;
         clipPoint.xy = pointNdc * clipPoint.w;
@@ -3702,13 +3702,16 @@ function getRecordingWideMaterial(layerIndex, lightFilament = false) {
         if (filamentProfile > 0.5) {
           // Bright colored core with two soft falloffs. Keep the layer hue
           // and inherited opacity; avoid additive blending at the Alpha Point.
-          float coreLight = exp(-d * d * 34.0);
-          float innerGlow = exp(-d * d * 9.0);
-          float outerGlow = exp(-d * d * 2.8);
-          float feather = 1.0 - smoothstep(0.62, 1.0, d);
+          float coreLight = exp(-d * d * 48.0);
+          float innerGlow = exp(-d * d * 11.0);
+          float outerGlow = exp(-d * d * 3.0);
+          float feather = 1.0 - smoothstep(0.70, 1.0, d);
           float filamentAlpha = lineOpacity * feather *
-            (1.30 * coreLight + 0.40 * innerGlow + 0.17 * outerGlow);
-          vec3 filamentColor = mix(lineColor, vec3(1.0), coreLight * 0.14);
+            (2.15 * coreLight + 0.60 * innerGlow + 0.29 * outerGlow);
+          // Lift the strongest RGB channel without desaturating the CI hue.
+          float colorPeak = max(max(lineColor.r, lineColor.g), max(lineColor.b, 0.001));
+          vec3 vividCore = mix(lineColor / colorPeak, vec3(1.0), 0.08);
+          vec3 filamentColor = mix(lineColor, vividCore, coreLight);
           gl_FragColor = vec4(filamentColor, clamp(filamentAlpha, 0.0, 1.0));
         } else {
           float halo = pow(max(0.0, 1.0 - d * d), 1.7);
@@ -3827,7 +3830,7 @@ function getEnergyCIMaterial(layerIndex, lightFilament = false) {
         vec2 pointNdc = useEnd ? endNdc : startNdc;
         float endpointDirection = useEnd ? 1.0 : -1.0;
         // Keep wide translucent halos from piling up at adjacent segment ends.
-        float capLength = lineWidth * mix(1.0, 0.20, filamentProfile);
+        float capLength = lineWidth * mix(1.0, 0.115, filamentProfile);
         pointNdc += direction * endpointDirection * capLength / resolution;
         pointNdc += normal * position.x * lineWidth / resolution;
         clipPoint.xy = pointNdc * clipPoint.w;
@@ -3849,13 +3852,16 @@ function getEnergyCIMaterial(layerIndex, lightFilament = false) {
         if (filamentProfile > 0.5) {
           // Bright colored core with two soft falloffs. Keep the layer hue
           // and inherited opacity; avoid additive blending at the Alpha Point.
-          float coreLight = exp(-d * d * 34.0);
-          float innerGlow = exp(-d * d * 9.0);
-          float outerGlow = exp(-d * d * 2.8);
-          float feather = 1.0 - smoothstep(0.62, 1.0, d);
+          float coreLight = exp(-d * d * 48.0);
+          float innerGlow = exp(-d * d * 11.0);
+          float outerGlow = exp(-d * d * 3.0);
+          float feather = 1.0 - smoothstep(0.70, 1.0, d);
           float filamentAlpha = lineOpacity * feather *
-            (1.30 * coreLight + 0.40 * innerGlow + 0.17 * outerGlow);
-          vec3 filamentColor = mix(lineColor, vec3(1.0), coreLight * 0.14);
+            (2.15 * coreLight + 0.60 * innerGlow + 0.29 * outerGlow);
+          // Lift the strongest RGB channel without desaturating the CI hue.
+          float colorPeak = max(max(lineColor.r, lineColor.g), max(lineColor.b, 0.001));
+          vec3 vividCore = mix(lineColor / colorPeak, vec3(1.0), 0.08);
+          vec3 filamentColor = mix(lineColor, vividCore, coreLight);
           gl_FragColor = vec4(filamentColor, clamp(filamentAlpha, 0.0, 1.0));
         } else {
           float halo = pow(max(0.0, 1.0 - d * d), 1.7);
