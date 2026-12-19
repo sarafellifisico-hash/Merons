@@ -864,7 +864,13 @@ body.pair-mode.magnet-gravity-active #panel:not(.minimized) { top:16px!important
 </style>
 <link rel="stylesheet" href="mobile-controls.css?v=single-outline-20261001">
 <style>#panel .panel-tabs[hidden]{display:none!important}</style>
-<style>#panel-forces .control-card[hidden]{display:none!important}</style></head>
+<style>#panel-forces .control-card[hidden]{display:none!important}</style>
+<style>
+  #panel-metalpha-assembly [hidden]{display:none!important}
+  #panel-metalpha-assembly .force-action:disabled{opacity:.42;cursor:default}
+  body.metalpha-assembly-active #pairNotes{display:none!important}
+  body.pair-mode.metalpha-assembly-active #panel:not(.minimized){max-height:calc(100dvh - 32px)}
+</style></head>
 <body data-tuidg-simulator="builder">
 <div id="canvas-wrap"></div>
 <div id="triadDistanceLabel" aria-label="Rotating Interaction distance">
@@ -926,6 +932,7 @@ body.pair-mode.magnet-gravity-active #panel:not(.minimized) { top:16px!important
   </div>
   <nav class="panel-tabs" role="tablist" aria-label="Control categories">
     <button class="panel-tab active" type="button" role="tab" aria-selected="true" aria-controls="panel-build" data-panel-tab="build">Build</button>
+    <button class="panel-tab" type="button" role="tab" aria-selected="false" aria-controls="panel-metalpha-assembly" data-panel-tab="metalpha-assembly">Build a Metalpha</button>
     <button class="panel-tab" type="button" role="tab" aria-selected="false" aria-controls="panel-forces" data-panel-tab="forces">Forces</button>
     <button class="panel-tab" type="button" role="tab" aria-selected="false" aria-controls="panel-interaction" data-panel-tab="interaction">Interaction</button>
     <button class="panel-tab" type="button" role="tab" aria-selected="false" aria-controls="panel-view" data-panel-tab="view">View</button>
@@ -977,6 +984,66 @@ body.pair-mode.magnet-gravity-active #panel:not(.minimized) { top:16px!important
           </div>
           <input type="range" id="meridianResolution" min="12" max="96" step="1" value="48">
         </div>
+      </div>
+    </section>
+
+    <section id="panel-metalpha-assembly" class="panel-pane" role="tabpanel" data-panel-pane="metalpha-assembly" hidden>
+      <div class="control-card">
+        <div class="sec-title">Build a Metalpha</div>
+        <div class="force-action-grid mb-3" role="group" aria-label="Assembly unit">
+          <button type="button" id="maByCompalpha" class="force-action active" aria-pressed="true">Compalphas</button>
+          <button type="button" id="maByTriad" class="force-action" aria-pressed="false">Alpha Triads</button>
+        </div>
+        <div class="control-row">
+          <div class="flex items-center justify-between mb-1">
+            <label for="maCount" id="maCountLabel" class="text-[11.5px] text-[#a6b2ca]">Compalphas</label>
+            <span id="maCountValue" class="mono text-[12px] text-[#d6e3ff]">1 / 12</span>
+          </div>
+          <input type="range" id="maCount" min="1" max="12" value="1" step="1">
+        </div>
+        <div class="force-action-grid mt-2">
+          <button type="button" id="maPrev" class="force-action" disabled>− Previous</button>
+          <button type="button" id="maNext" class="force-action">Next +</button>
+          <button type="button" id="maPlay" class="force-action" aria-pressed="false">Play assembly</button>
+          <button type="button" id="maReset" class="force-action">Reset</button>
+        </div>
+        <div id="maStage" class="panel-note mt-3" aria-live="polite">1 Cα · isolated Compalpha</div>
+        <div id="maGeometryStatus" class="mono text-[11px] text-[#a6b2ca] mt-2">0 Alpha Triads · 0 MC links</div>
+      </div>
+      <div class="control-card">
+        <div class="sec-title">Interaction test</div>
+        <div class="force-action-grid" role="group" aria-label="Interaction test mode">
+          <button type="button" id="maGuided" class="force-action active" aria-pressed="true">Guided assembly</button>
+          <button type="button" id="maFree" class="force-action" aria-pressed="false">Free relaxation</button>
+        </div>
+        <div id="maFreeControls" hidden>
+          <div class="force-action-grid mt-2">
+            <button type="button" id="maPause" class="force-action">Pause</button>
+            <button type="button" id="maScatter" class="force-action">Scatter again</button>
+          </div>
+          <div id="maFreeStats" class="mono text-[11px] text-[#a6b2ca] mt-3" style="white-space:pre-line"></div>
+          <div class="panel-note mt-2">Blue links: 0.8–1.2 DM; white links: 0.2–0.6 DM. Distance-only potential from the reference experiment; Eα directions are illustrative. No target structure is imposed.</div>
+        </div>
+        <div id="maGuidedNote" class="panel-note mt-2">Prescribed geometric assembly; incomplete triads use tentative docking positions.</div>
+      </div>
+      <div class="control-card">
+        <div class="sec-title">Visible Elements</div>
+        <div class="compact-checks">
+          <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" id="maAxes" class="check" checked>Alpha Axes</label>
+          <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" id="maBonds" class="check" checked>Interaction links</label>
+          <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" id="maFaces" class="check" checked>Triangular faces</label>
+          <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" id="maLabels" class="check">Cα Labels</label>
+        </div>
+        <div class="sec-title mt-4">Circles of Interactions</div>
+        <div class="compact-checks">
+          <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" class="check ma-ci-toggle" data-layer="0" checked><span><span class="legend-dot" style="background:#fff"></span>IMC · D 0.464</span></label>
+          <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" class="check ma-ci-toggle" data-layer="1" checked><span><span class="legend-dot" style="background:#446dff"></span>MC · D 1</span></label>
+          <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" class="check ma-ci-toggle" data-layer="2"><span><span class="legend-dot" style="background:#00e676"></span>IMoC · D 12</span></label>
+          <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" class="check ma-ci-toggle" data-layer="3"><span><span class="legend-dot" style="background:#ffe04a"></span>MoC · D 24</span></label>
+          <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" class="check ma-ci-toggle" data-layer="4"><span><span class="legend-dot" style="background:#ff9a2e"></span>IExC · D 48</span></label>
+          <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" class="check ma-ci-toggle" data-layer="5"><span><span class="legend-dot" style="background:#ff0000"></span>ExC · D 96</span></label>
+        </div>
+        <button type="button" id="maFit" class="force-action mt-3" style="width:100%">Fit view</button>
       </div>
     </section>
 
@@ -3371,7 +3438,9 @@ function syncForceControls(force = false) {
 }
 
 function activatePanelTab(tabName) {
+  if (tabName !== 'metalpha-assembly' && tabName !== 'capture') window.metalphaAssembly?.leave();
   if (tabName !== 'body-editor' && window.meronicBodyEditor?.active) window.meronicBodyEditor.leave();
+  if (tabName === 'metalpha-assembly') window.metalphaAssembly?.enter();
   if (tabName === 'body-editor') activeBuilderMode = 'body-editor';
   else if (activeBuilderMode === 'body-editor') activeBuilderMode = lastMeronicMode;
   if (tabName !== 'magnet-gravity' && activeBuilderMode === 'magnet-gravity') activeBuilderMode = lastMeronicMode;
@@ -3388,11 +3457,13 @@ function activatePanelTab(tabName) {
   });
   const modeSubtitle={
     build:'From the Metalpha Meron to Meron 303',
+    'metalpha-assembly':'Build a Metalpha · Compalpha by Compalpha',
     forces:'From Meronic Interaction to Exomolecular Interaction.',
     'magnet-gravity':'From Magnetic Field to Gravitational Field.',
     'body-editor':'Intensities of Exomolecular Interaction.'
   };
-  const headingMode=['magnet-gravity','body-editor'].includes(tabName)?tabName:(tabName==='forces'?'forces':activeBuilderMode);
+  const headingMode=(tabName==='metalpha-assembly'||(tabName==='capture'&&window.metalphaAssembly?.active))?'metalpha-assembly':
+    (['magnet-gravity','body-editor'].includes(tabName)?tabName:(tabName==='forces'?'forces':activeBuilderMode));
   panel.querySelector('.panel-subtitle').textContent=modeSubtitle[headingMode]||modeSubtitle.build;
   panel.querySelector('.panel-tabs').hidden=['magnet-gravity','body-editor'].includes(tabName);
   panelBody.scrollTop = 0;
@@ -3410,6 +3481,7 @@ document.querySelectorAll('[data-builder-mode]').forEach(button => {
   button.addEventListener('click', () => {
     const mode = button.dataset.builderMode;
     if (mode === 'build') {
+      window.metalphaAssembly?.leave();
       if (magnetGravity.active) setMagnetGravityMode(false);
       returnToMeronMode();
       activeBuilderMode = lastMeronicMode = 'build';
@@ -3936,7 +4008,8 @@ function createRecordingWideCIMesh(sourceLine, layerIndex) {
 }
 
 function ensureRecordingWideCIMeshes() {
-  universeGroup.traverse(object => {
+  const visibleRoot=window.metalphaAssembly?.active?window.metalphaAssembly.root:universeGroup;
+  visibleRoot.traverse(object => {
     if (object.name !== 'ciMeridians' || object.userData.recordingWideLine || !object.parent) return;
     object.parent.add(createRecordingWideCIMesh(object, object.userData.ciLayerIndex));
   });
@@ -3979,7 +4052,7 @@ function getSharedCompalphaResources() {
   return sharedCompalphaResources;
 }
 
-function buildCompalpha(index, meridianCount, meronIndex = 0) {
+function buildCompalpha(index, meridianCount, meronIndex = 0, forceLightFilament = false) {
   const group = new THREE.Group();
   group.name = `compalpha-${index + 1}`;
   group.userData.compalphaIndex = index;
@@ -3992,7 +4065,7 @@ function buildCompalpha(index, meridianCount, meronIndex = 0) {
     const sourceLine = new THREE.LineSegments(getMeridianGeometry(meridianCount, li, ld), mat);
     sourceLine.name = 'ciMeridians';
     sourceLine.userData.ciLayerIndex = li;
-    sourceLine.userData.lightFilament = useMetalphaLightFilament(meronIndex, meridianCount);
+    sourceLine.userData.lightFilament = forceLightFilament || useMetalphaLightFilament(meronIndex, meridianCount);
     // A linha fina original fica oculta: ela segue como fonte geométrica /
     // de cor e opacidade, mas o que se vê é a fita difusa de energia.
     sourceLine.visible = false;
@@ -5818,19 +5891,20 @@ function disposeUniverseResources() {
   const materials = new Set();
   const textures = new Set();
 
-  universeGroup.traverse(object => {
+  [universeGroup,window.metalphaAssembly?.root].filter(Boolean).forEach(root=>root.traverse(object => {
     if (object.geometry) geometries.add(object.geometry);
     const objectMaterials = Array.isArray(object.material) ? object.material : [object.material];
     objectMaterials.filter(Boolean).forEach(material => {
       materials.add(material);
       if (material.map) textures.add(material.map);
     });
-  });
+  }));
 
   textures.forEach(texture => texture.dispose());
   materials.forEach(material => material.dispose());
   geometries.forEach(geometry => geometry.dispose());
   universeGroup.clear();
+  window.metalphaAssembly?.invalidate();
   alphaLabelMaterialCache.clear();
   meridianGeometryCache.clear();
   recordingWideGeometryCache = new WeakMap();
@@ -7174,7 +7248,7 @@ const bodyEditor = (() => {
     $('status').textContent=`${bodies.length} bodies · ${bodies.reduce((s,b)=>s+b.count,0)} Metalphas\n${pairs} interbody PA pairs\nMinimum PA distance: ${Number.isFinite(minimum)?minimum.toFixed(3)+' Md':'—'}\nVariable ExC Ø: ${Number.isFinite(diameterMin)?diameterMin.toFixed(3):'—'}–${diameterMax.toFixed(3)} Md\nSelected body |ΣF| / F₀: ${force.length().toPrecision(5)}\nF / F₀ = (1 Md / d)²${overlap?'\nCoincident PA: singular interaction; move bodies apart.':''}`;
   }
   function fit(){const bounds=new THREE.Box3();bodies.forEach(b=>{b.group.updateMatrixWorld(true);bounds.union(new THREE.Box3().setFromObject(b.shell));});if(bounds.isEmpty())return;const center=bounds.getCenter(new THREE.Vector3()),size=bounds.getSize(new THREE.Vector3()).length();controls.target.copy(center);camera.position.copy(center).add(new THREE.Vector3(.4,.3,1).normalize().multiplyScalar(Math.max(8,size*1.5)));controls.update();}
-  function enter(){if(active)return;cancelScriptPlayback();if(comparisonMode)exitComparisonMode();stopOpeningCameraSequence();if(magnetGravity.active)setMagnetGravityMode(false);saved={pos:camera.position.clone(),target:controls.target.clone(),min:controls.minDistance,max:controls.maxDistance,auto:controls.autoRotate,pair:pairMode};pairMode=null;active=true;explanation.hidden=false;collapseTheory(window.innerWidth<=760&&theoryPin.getAttribute('aria-pressed')!=='true');root.visible=true;universeGroup.visible=false;panel.hidden=false;document.body.classList.add('body-editor-active');activatePanelTab('body-editor');controls.autoRotate=false;controls.minDistance=.1;controls.maxDistance=100000;if(!bodies.length){add('plate',[48,48,4],6,new THREE.Vector3(0,0,-24));add('plate',[48,48,4],6,new THREE.Vector3(0,0,24));}fit();update();}
+  function enter(){if(active)return;window.metalphaAssembly?.leave();cancelScriptPlayback();if(comparisonMode)exitComparisonMode();stopOpeningCameraSequence();if(magnetGravity.active)setMagnetGravityMode(false);saved={pos:camera.position.clone(),target:controls.target.clone(),min:controls.minDistance,max:controls.maxDistance,auto:controls.autoRotate,pair:pairMode};pairMode=null;active=true;explanation.hidden=false;collapseTheory(window.innerWidth<=760&&theoryPin.getAttribute('aria-pressed')!=='true');root.visible=true;universeGroup.visible=false;panel.hidden=false;document.body.classList.add('body-editor-active');activatePanelTab('body-editor');controls.autoRotate=false;controls.minDistance=.1;controls.maxDistance=100000;if(!bodies.length){add('plate',[48,48,4],6,new THREE.Vector3(0,0,-24));add('plate',[48,48,4],6,new THREE.Vector3(0,0,24));}fit();update();}
   function leave(){if(!active)return;endDrag();active=false;explanation.hidden=true;gizmo.visible=false;root.visible=false;panel.hidden=true;universeGroup.visible=true;document.body.classList.remove('body-editor-active');pairMode=saved.pair;camera.position.copy(saved.pos);controls.target.copy(saved.target);controls.minDistance=saved.min;controls.maxDistance=saved.max;controls.autoRotate=saved.auto;controls.update();}
   function safe(fn){try{fn();}catch(e){$('status').textContent=e.message;}}
   $('add').onclick=()=>safe(()=>{add($('shape').value,[num('w'),num('h'),num('z')],Math.round(num('count')),new THREE.Vector3(bodies.length*15,0,0));fit();});
@@ -7219,28 +7293,401 @@ const bodyEditor = (() => {
   window.meronicBodyEditor={enter,leave,bodies,update,select,frame,get active(){return active;}};return {frame,get active(){return active;}};
 })();
 
+// Progressive Metalpha construction. Uses the same toroids, filament shader,
+// CI layer colors, and final vertex/axis geometry as the normal Meronic Builder.
+// The free test reproduces the supplied distance-only potential separately.
+const metalphaAssembly = (() => {
+  const $ = id => document.getElementById(id);
+  const root = new THREE.Group();
+  root.name = 'metalphaAssembly';
+  root.visible = false;
+  scene.add(root);
+
+  const vertexOrder = triades.flatMap(triad => triad.indices);
+  const triadIndices = triades.map((_, j) => [j*3,j*3+1,j*3+2]);
+  const zAxis = new THREE.Vector3(0,0,1);
+  const finalAxes = [];
+  triades.forEach(triad => {
+    const center = triad.indices.reduce((sum,index)=>sum.add(basePositions[index]),new THREE.Vector3()).divideScalar(3);
+    const normal = center.clone().normalize();
+    triad.indices.forEach(index => {
+      const radial = basePositions[index].clone().sub(center).normalize();
+      finalAxes[vertexOrder.indexOf(index)] = new THREE.Vector3().crossVectors(normal,radial).normalize();
+    });
+  });
+  let active=false, saved=null, items=[], links=null, repulsion=null, triangles=null;
+  let count=1, triadMode=false, mode='guided', paused=false, playing=false, nextAt=0;
+  let transition=null, particles=[], freeTime=0, freeStats=null, lastNow=0, accumulator=0, lastReadout=0;
+  let unit=1.7320508075688772;
+  const motionMs=1250, intervalMs=1900, dt=.02, damping=.97;
+
+  function makeLineBuffer(color,opacity){
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position',new THREE.BufferAttribute(new Float32Array(66*6),3).setUsage(THREE.DynamicDrawUsage));
+    geometry.setDrawRange(0,0);
+    const object = new THREE.LineSegments(geometry,new THREE.LineBasicMaterial({color,transparent:true,opacity,depthWrite:false}));
+    object.frustumCulled=false;
+    root.add(object);
+    return object;
+  }
+  function build(){
+    if(items.length) return;
+    for(let seq=0;seq<12;seq++){
+      const comp=buildCompalpha(seq,12,0,true);
+      comp.visible=false;
+      root.add(comp);items.push(comp);
+    }
+    links=makeLineBuffer(0x2b5bff,.92);
+    repulsion=makeLineBuffer(0xffffff,.82);
+    const geo=new THREE.BufferGeometry();
+    geo.setAttribute('position',new THREE.BufferAttribute(new Float32Array(220*9),3).setUsage(THREE.DynamicDrawUsage));
+    geo.setDrawRange(0,0);
+    triangles=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({color:0x497cff,transparent:true,opacity:.15,side:THREE.DoubleSide,depthWrite:false}));
+    triangles.frustumCulled=false;
+    root.add(triangles);
+    syncVisible();
+  }
+  // Called only after the parent renderer has disposed shared caches and the
+  // assembly scene's independent line/face buffers exactly once.
+  function invalidate(){
+    root.clear();items=[];links=null;repulsion=null;triangles=null;transition=null;
+  }
+  function syncVisible(){
+    const toggles=[...document.querySelectorAll('.ma-ci-toggle')];
+    items.forEach((comp,i)=>{
+      comp.visible=i<count;
+      comp.userData.layerGroups.forEach((g,j)=>g.visible=!!toggles[j]?.checked);
+      const axis=comp.getObjectByName('alphaVector');
+      const label=comp.getObjectByName('alphaLabel');
+      if(axis)axis.visible=$('maAxes').checked;
+      if(label)label.visible=$('maLabels').checked;
+    });
+    if(links)links.visible=$('maBonds').checked;
+    if(repulsion)repulsion.visible=mode==='free' && $('maBonds').checked;
+    if(triangles)triangles.visible=$('maFaces').checked;
+  }
+  function activePositions(n){
+    const positions=vertexOrder.slice(0,n).map(index=>basePositions[index].clone().multiplyScalar(unit/110));
+    const center=positions.reduce((sum,p)=>sum.add(p),new THREE.Vector3()).divideScalar(n);
+    return positions.map(p=>p.sub(center));
+  }
+  // A directed 120-degree pair of tangent Alpha Axes corresponds to a
+  // 60-degree acute angle between the axis lines. A two-member partial
+  // triad is given orthogonal axes until its third member arrives.
+  function stageAxes(n){
+    const axes=finalAxes.slice(0,n).map(axis=>axis.clone());
+    if(n%3===2){
+      const a=n-2,b=n-1;
+      const bisector=axes[a].clone().add(axes[b]).normalize();
+      const side=axes[a].clone().sub(axes[b]).normalize();
+      axes[a]=bisector.clone().add(side).normalize();
+      axes[b]=bisector.clone().sub(side).normalize();
+    }
+    return axes;
+  }
+  function targetPoses(n){
+    const positions=activePositions(n),axes=stageAxes(n);
+    return positions.map((position,i)=>({position,quaternion:new THREE.Quaternion().setFromUnitVectors(zAxis,axes[i])}));
+  }
+  function stopPlay(){
+    playing=false;nextAt=0;
+    $('maPlay').textContent='Play assembly';
+    $('maPlay').setAttribute('aria-pressed','false');
+    $('maPlay').classList.remove('active');
+  }
+  function stageDescription(){
+    if(mode==='free')return count+' Cα · free relaxation of the reference potential';
+    if(count===1)return '1 Cα · isolated Compalpha';
+    if(count===2)return '2 Cα · joined pair, Alpha Axes at 90°';
+    if(count===3)return '3 Cα · first Alpha Triad, axes at 60° (acute angle)';
+    if(count===12)return '12 Cα · 4 Alpha Triads · Metalpha cuboctahedron';
+    const complete=Math.floor(count/3),extra=count%3;
+    if(extra)return count+' Cα · '+complete+' complete Alpha Triad'+(complete===1?'':'s')+' + '+extra+' Cα (tentative next triad)';
+    return count+' Cα · '+complete+' linked Alpha Triads';
+  }
+  function syncUi(){
+    const steps=triadMode?count/3:count,max=triadMode?4:12;
+    $('maCount').max=String(max);$('maCount').value=String(steps);
+    $('maCountLabel').textContent=triadMode?'Alpha Triads':'Compalphas';
+    $('maCountValue').textContent=steps+' / '+max;
+    $('maPrev').disabled=steps<=1;$('maNext').disabled=steps>=max;
+    $('maPlay').disabled=mode==='free';
+    for(const [id,on] of [['maByCompalpha',!triadMode],['maByTriad',triadMode],['maGuided',mode==='guided'],['maFree',mode==='free']]){
+      $(id).setAttribute('aria-pressed',String(on));$(id).classList.toggle('active',on);
+    }
+    $('maStage').textContent=stageDescription();
+    $('maFreeControls').hidden=mode!=='free';
+    $('maGuidedNote').hidden=mode!=='guided';
+    $('maPause').textContent=paused?'Resume':'Pause';
+    $('maPause').setAttribute('aria-pressed',String(paused));
+    $('maPause').classList.toggle('active',paused);
+  }
+  function maxVisibleCI(){
+    let radius=0;
+    document.querySelectorAll('.ma-ci-toggle').forEach(cb=>{
+      if(cb.checked)radius=Math.max(radius,2*LAYER_DEFS[Number(cb.dataset.layer)].r);
+    });
+    return radius;
+  }
+  function fit(onlyOut=false){
+    if(!active||!items.length)return;
+    const extent=Math.max(unit*.55,...items.slice(0,count).map(comp=>comp.position.length()));
+    const radius=extent+Math.max(.55,maxVisibleCI());
+    const direction=camera.position.clone().sub(controls.target);
+    if(direction.lengthSq()<1e-6)direction.set(1,-1,.75);
+    direction.normalize();
+    const vHalf=THREE.MathUtils.degToRad(camera.fov)*.5;
+    const hHalf=Math.atan(Math.tan(vHalf)*Math.max(.2,camera.aspect));
+    const distance=Math.max(1.5,radius/Math.sin(Math.min(vHalf,hHalf))*1.14);
+    const current=camera.position.distanceTo(controls.target);
+    if(onlyOut&&distance<=current)return;
+    controls.target.set(0,0,0);
+    camera.position.copy(direction.multiplyScalar(distance));
+    camera.lookAt(controls.target);controls.update();
+  }
+  function guidedTo(n,animate=true){
+    build();
+    const oldVisible=items.map(o=>o.visible);
+    count=n;
+    const targets=targetPoses(n);
+    const starts=[];
+    for(let i=0;i<n;i++){
+      const item=items[i],target=targets[i];
+      if(!oldVisible[i]&&animate){
+        const direction=triadMode
+          ? triades[Math.floor(i/3)].indices.reduce((v,index)=>v.add(basePositions[index]),new THREE.Vector3()).normalize()
+          : basePositions[vertexOrder[i]].clone().normalize();
+        item.position.copy(target.position).addScaledVector(direction,unit*1.6);
+        item.quaternion.copy(target.quaternion);
+        if(!triadMode)item.quaternion.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0),.55));
+      }
+      if(!animate||n===1){
+        item.position.copy(target.position);item.quaternion.copy(target.quaternion);
+      }
+      starts.push({position:item.position.clone(),quaternion:item.quaternion.clone()});
+    }
+    syncVisible();
+    transition=animate&&n>1?{start:performance.now(),starts,targets}:null;
+    syncUi();updateLinks();fit(true);
+  }
+  // Reproduce the source's isotropic pair potential and radial derivative.
+  // Simulation coordinates are in DM; the display converts them to existing
+  // Meronic Builder spacing with one uniform scale.
+  function solve(positions){
+    const forces=positions.map(()=>new THREE.Vector3());
+    let energy=0,neighbors=0,totalForce=0;
+    for(let i=0;i<positions.length;i++)for(let j=i+1;j<positions.length;j++){
+      const delta=positions[i].clone().sub(positions[j]),actual=delta.length(),r=Math.max(.18,actual);
+      const inv=1/r,rep=.8*Math.pow(.3*inv,4),w=Math.exp(-Math.pow((r-1)/.6,2)),attr=-1.5*inv*inv*w;
+      energy+=rep+attr;
+      const dRep=-4*rep/r,dInv=-2*inv*inv*inv,dWeight=-2*(r-1)*w/.36;
+      const dAttr=-1.5*(dInv*w+inv*inv*dWeight);
+      const magnitude=THREE.MathUtils.clamp(-(dRep+dAttr),-80,80);
+      delta.multiplyScalar(magnitude/r);
+      forces[i].add(delta);forces[j].sub(delta);
+      if(actual>=.8&&actual<=1.2)neighbors++;
+    }
+    forces.forEach(force=>totalForce+=force.length());
+    return {forces,energy,neighbors,totalForce};
+  }
+  function centerParticles(){
+    if(!particles.length)return;
+    const center=particles.reduce((v,p)=>v.add(p.pos),new THREE.Vector3()).divideScalar(particles.length);
+    const velocity=particles.reduce((v,p)=>v.add(p.vel),new THREE.Vector3()).divideScalar(particles.length);
+    particles.forEach(p=>{p.pos.sub(center);p.vel.sub(velocity)});
+  }
+  function particle(){
+    let position;
+    for(let attempt=0;attempt<30;attempt++){
+      position=new THREE.Vector3((Math.random()-.5)*4,(Math.random()-.5)*4,(Math.random()-.5)*4);
+      if(particles.every(p=>p.pos.distanceTo(position)>.4))break;
+    }
+    return {pos:position,vel:new THREE.Vector3(),acc:new THREE.Vector3()};
+  }
+  function drawFree(){
+    for(let i=0;i<count;i++){
+      items[i].position.copy(particles[i].pos).multiplyScalar(unit);
+      const axis=particles[i].pos.clone().negate();
+      if(axis.lengthSq()>1e-8)items[i].quaternion.setFromUnitVectors(zAxis,axis.normalize());
+      else items[i].quaternion.setFromUnitVectors(zAxis,finalAxes[i]);
+    }
+  }
+  function prepareFree(n,scatter=false){
+    build();
+    transition=null;count=n;
+    if(scatter){particles=[];freeTime=0;paused=false;}
+    particles=particles.slice(0,n);
+    while(particles.length<n)particles.push(particle());
+    centerParticles();
+    freeStats=solve(particles.map(p=>p.pos));
+    particles.forEach((p,i)=>p.acc.copy(freeStats.forces[i]));
+    lastNow=0;accumulator=0;drawFree();syncVisible();syncUi();updateLinks();fit(true);readout(true);
+  }
+  function integrate(){
+    for(const p of particles)p.pos.addScaledVector(p.vel,dt).addScaledVector(p.acc,.5*dt*dt);
+    const stats=solve(particles.map(p=>p.pos));
+    particles.forEach((p,i)=>{
+      p.vel.addScaledVector(p.acc,.5*dt).addScaledVector(stats.forces[i],.5*dt).multiplyScalar(damping);
+      p.acc.copy(stats.forces[i]);
+    });
+    centerParticles();freeStats=stats;freeTime+=dt;
+  }
+  function setCount(n,animate=true){
+    n=Math.max(1,Math.min(12,Math.round(n)));
+    if(triadMode)n=Math.max(3,Math.min(12,Math.ceil(n/3)*3));
+    if(mode==='free')prepareFree(n,false);
+    else guidedTo(n,animate);
+  }
+  function writePoint(attribute,index,position){attribute.setXYZ(index,position.x,position.y,position.z);}
+  function updateLinks(){
+    if(!items.length||!links)return;
+    const mc=links.geometry.getAttribute('position'),imc=repulsion.geometry.getAttribute('position'),face=triangles.geometry.getAttribute('position');
+    let m=0,w=0,f=0,complete=0;
+    const adjacency=Array.from({length:count},()=>Array(count).fill(false));
+    for(let i=0;i<count;i++)for(let j=i+1;j<count;j++){
+      const a=items[i].position,b=items[j].position,d=a.distanceTo(b)/unit;
+      if(d>=.8&&d<=1.2){adjacency[i][j]=adjacency[j][i]=true;writePoint(mc,m++,a);writePoint(mc,m++,b);}
+      else if(mode==='free'&&d>=.2&&d<=.6){writePoint(imc,w++,a);writePoint(imc,w++,b);}
+    }
+    const isTriangle=(i,j,k)=>k<count&&adjacency[i][j]&&adjacency[i][k]&&adjacency[j][k];
+    function addTriangle(i,j,k){writePoint(face,f++,items[i].position);writePoint(face,f++,items[j].position);writePoint(face,f++,items[k].position);}
+    if(mode==='guided'){
+      for(const [i,j,k] of triadIndices)if(isTriangle(i,j,k)){complete++;addTriangle(i,j,k);}
+      // At twelve Ca include the four remaining triangular faces of the
+      // cuboctahedron, but do not count them as Alpha Triads.
+      if(count===12&&!transition){
+        for(let i=0;i<count;i++)for(let j=i+1;j<count;j++)for(let k=j+1;k<count;k++){
+          if(isTriangle(i,j,k)&&!triadIndices.some(t=>t[0]===i&&t[1]===j&&t[2]===k))addTriangle(i,j,k);
+        }
+      }
+    }else{
+      for(let i=0;i<count;i++)for(let j=i+1;j<count;j++)for(let k=j+1;k<count;k++)if(isTriangle(i,j,k))addTriangle(i,j,k);
+    }
+    for(const [object,attr,n] of [[links,mc,m],[repulsion,imc,w],[triangles,face,f]]){
+      attr.needsUpdate=true;object.geometry.setDrawRange(0,n);
+    }
+    const label=mode==='guided'?complete+' complete Alpha Triad'+(complete===1?'':'s')+' · '+m/2+' MC links':m/2+' MC links · '+f/3+' geometric triangles';
+    const status=$('maGeometryStatus');if(status.textContent!==label)status.textContent=label;
+  }
+  function readout(force=false){
+    if(mode!=='free'||!freeStats)return;
+    const now=performance.now();if(!force&&now-lastReadout<120)return;lastReadout=now;
+    $('maFreeStats').textContent='Potential U: '+freeStats.energy.toFixed(3)+'\nSum |F|: '+freeStats.totalForce.toFixed(3)+'\nTime: '+freeTime.toFixed(2)+' s';
+  }
+  function switchUnit(useTriads){
+    if(triadMode===useTriads)return;
+    stopPlay();triadMode=useTriads;
+    setCount(useTriads?Math.ceil(count/3)*3:count,true);
+  }
+  function switchMode(next){
+    if(mode===next)return;
+    stopPlay();mode=next;transition=null;
+    if(next==='free'){prepareFree(count,true);fit();}
+    else{paused=false;guidedTo(count,true);fit();}
+  }
+  function enter(){
+    if(active)return;
+    cancelScriptPlayback();
+    if(comparisonMode)exitComparisonMode();
+    stopOpeningCameraSequence();
+    if(magnetGravity.active)setMagnetGravityMode(false);
+    saved={position:camera.position.clone(),target:controls.target.clone(),zoom:camera.zoom,view:camera.view?.enabled?{...camera.view}:null,min:controls.minDistance,max:controls.maxDistance,autoRotate:controls.autoRotate,controlsEnabled:controls.enabled,universeVisible:universeGroup.visible};
+    unit=Math.max(.01,currentDistance);
+    active=true;root.visible=true;universeGroup.visible=false;
+    document.body.classList.add('metalpha-assembly-active');
+    controls.autoRotate=false;controls.enabled=true;controls.minDistance=.3;controls.maxDistance=8000;
+    camera.zoom=1;camera.clearViewOffset();camera.position.set(1,-1,.75);controls.target.set(0,0,0);
+    camera.updateProjectionMatrix();
+    if(mode==='free')prepareFree(count,true);else guidedTo(count,false);
+    fit();lastNow=0;
+  }
+  function leave(){
+    if(!active)return;
+    stopPlay();active=false;root.visible=false;transition=null;lastNow=0;
+    document.body.classList.remove('metalpha-assembly-active');
+    if(!saved)return;
+    universeGroup.visible=saved.universeVisible;
+    controls.minDistance=saved.min;controls.maxDistance=saved.max;controls.autoRotate=saved.autoRotate;controls.enabled=saved.controlsEnabled;
+    camera.position.copy(saved.position);controls.target.copy(saved.target);camera.zoom=saved.zoom;
+    if(saved.view)camera.setViewOffset(saved.view.fullWidth,saved.view.fullHeight,saved.view.offsetX,saved.view.offsetY,saved.view.width,saved.view.height);
+    else camera.clearViewOffset();
+    camera.updateProjectionMatrix();camera.lookAt(controls.target);controls.update();saved=null;
+  }
+  function frame(now){
+    if(!active)return;
+    if(!items.length){if(mode==='free')prepareFree(count,true);else guidedTo(count,false);}
+    if(mode==='guided'){
+      if(transition){
+        const t=Math.max(0,Math.min(1,(now-transition.start)/motionMs)),eased=t*t*(3-2*t);
+        for(let i=0;i<count;i++){
+          const item=items[i],from=transition.starts[i],to=transition.targets[i];
+          item.position.copy(from.position).lerp(to.position,eased);
+          item.quaternion.copy(from.quaternion).slerp(to.quaternion,eased);
+        }
+        if(t===1)transition=null;
+        updateLinks();
+      }
+      if(playing&&now>=nextAt){
+        if(count===12){if(!transition)stopPlay();}
+        else{setCount(count+(triadMode?3:1),true);nextAt=now+intervalMs;}
+      }
+    }else{
+      if(!paused){
+        if(lastNow)accumulator+=Math.min(.12,Math.max(0,(now-lastNow)/1000));
+        let steps=0;while(accumulator>=dt&&steps<6){integrate();accumulator-=dt;steps++;}
+        if(steps){drawFree();updateLinks();}
+      }
+      readout();lastNow=now;
+    }
+  }
+
+  $('maByCompalpha').onclick=()=>switchUnit(false);
+  $('maByTriad').onclick=()=>switchUnit(true);
+  $('maCount').oninput=e=>{stopPlay();setCount(Number(e.target.value)*(triadMode?3:1),true);};
+  $('maPrev').onclick=()=>{stopPlay();setCount(count-(triadMode?3:1),true);};
+  $('maNext').onclick=()=>{stopPlay();setCount(count+(triadMode?3:1),true);};
+  $('maReset').onclick=()=>{stopPlay();if(mode==='free'){prepareFree(triadMode?3:1,true);fit();}else{guidedTo(triadMode?3:1,false);fit();}};
+  $('maPlay').onclick=()=>{
+    if(playing){stopPlay();return;}
+    if(mode!=='guided')return;
+    if(count===12)guidedTo(triadMode?3:1,false);
+    playing=true;nextAt=performance.now()+300;$('maPlay').textContent='Pause assembly';$('maPlay').classList.add('active');$('maPlay').setAttribute('aria-pressed','true');
+  };
+  $('maGuided').onclick=()=>switchMode('guided');
+  $('maFree').onclick=()=>switchMode('free');
+  $('maPause').onclick=()=>{paused=!paused;lastNow=0;accumulator=0;syncUi();};
+  $('maScatter').onclick=()=>{prepareFree(count,true);fit();};
+  ['maAxes','maBonds','maFaces','maLabels'].forEach(id=>$(id).onchange=()=>syncVisible());
+  document.querySelectorAll('.ma-ci-toggle').forEach(cb=>cb.onchange=()=>{syncVisible();fit();});
+  $('maFit').onclick=()=>fit();
+  syncUi();
+  return {root,enter,leave,frame,invalidate,fit,get active(){return active;}};
+})();
+window.metalphaAssembly=metalphaAssembly;
+
 // polarity removed
 function animate(now = performance.now()){
   requestAnimationFrame(animate);
   bodyEditor.frame();
+  metalphaAssembly.frame(now);
   updateMagnetGravityFrame(now);
   if (magnetGravity.active) {
     const elapsed=Math.min(100,Math.max(0,now-(magnetGravity.lastOrbitTime ?? now)));
     magnetGravity.lastOrbitTime=now;
     controls.autoRotateSpeed=1.2*elapsed/(1000/60);
   }
-  if(!magnetGravity.active && window.autoRotate && !scriptPlaybackActive) {
+  if(!metalphaAssembly.active && !magnetGravity.active && window.autoRotate && !scriptPlaybackActive) {
     if (comparisonMode) comparisonVariantRoots.forEach(root => { root.rotation.y += rotateSpeed; });
     else universeGroup.rotation.y += rotateSpeed;
   }
   // === DANÇA ===
-  if(danceEnabled && !magnetGravity.active){
+  if(danceEnabled && !metalphaAssembly.active && !magnetGravity.active){
     danceTime += 0.016; // ~60fps * freq via compute
     // Atualiza geometrias com nova posição dançante
     updateLocalGeometries();
   }
 
-    if (riRunning && !magnetGravity.active) {
+    if (riRunning && !metalphaAssembly.active && !magnetGravity.active) {
     riAnimatedCircles.forEach(circle => {
       if (!circle.visible || !circle.userData.ri) return;
       const state = circle.userData.ri;
@@ -7252,7 +7699,7 @@ function animate(now = performance.now()){
   }
   if (comparisonMode) comparisonControls[comparisonActiveView]?.update();
   else {
-    if(pairMode && !magnetGravity.active && !bodyEditor.active) controls.target.set(0,0,0);
+    if(pairMode && !metalphaAssembly.active && !magnetGravity.active && !bodyEditor.active) controls.target.set(0,0,0);
     controls.update();
   }
 
@@ -7275,6 +7722,7 @@ window.addEventListener('resize', () => {
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(window.innerWidth, window.innerHeight);
+  if (metalphaAssembly.active) metalphaAssembly.fit(true);
   if (magnetGravity.active) fitMagnetGravityCamera();
 });
 
@@ -7397,7 +7845,7 @@ let layoutFrame=null;
 function refreshPresentationFrame(){
   if(layoutFrame)cancelAnimationFrame(layoutFrame);
   layoutFrame=requestAnimationFrame(()=>{
-    if(pairMode && !pairTransitionAnimation && !scriptPlaybackActive)fitPairCamera(pairCameraAllLayers);
+    if(pairMode && !window.metalphaAssembly?.active && !pairTransitionAnimation && !scriptPlaybackActive)fitPairCamera(pairCameraAllLayers);
   });
 }
 // Overlay changes do not move or zoom the pair. Reframe only on viewport resize.
