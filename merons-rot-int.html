@@ -1083,6 +1083,14 @@ body.pair-mode.magnet-gravity-active #panel:not(.minimized) { top:16px!important
         <div id="labStats" class="mono text-[11px] text-[#a6b2ca] mt-3" style="white-space:pre-line"></div>
       </div>
       <div class="control-card">
+        <div class="sec-title">Rotating Interaction</div>
+        <div class="force-action-grid"><button type="button" id="labRepulsionOnly" class="force-action active" aria-pressed="true">Repulsion only</button><button type="button" id="labPreviousIG" class="force-action" aria-pressed="false">Previous IG</button></div>
+        <div class="control-row mt-3"><div class="flex items-center justify-between mb-1"><label for="labAttraction" class="text-[11.5px] text-[#a6b2ca]">Attractive IG</label><span id="labAttractionValue" class="mono text-[12px] text-[#d6e3ff]">Off</span></div><input id="labAttraction" type="range" min="0" max="300" value="0" step="5"></div>
+        <div class="control-row mt-2"><div class="flex items-center justify-between mb-1"><label for="labRepulsion" class="text-[11.5px] text-[#a6b2ca]">Repulsive IG</label><span id="labRepulsionValue" class="mono text-[12px] text-[#d6e3ff]">100%</span></div><input id="labRepulsion" type="range" min="0" max="300" value="100" step="5"></div>
+        <div class="control-row mt-2"><div class="flex items-center justify-between mb-1"><label for="labRepulsionRange" class="text-[11.5px] text-[#a6b2ca]">Repulsion range</label><span id="labRepulsionRangeValue" class="mono text-[12px] text-[#d6e3ff]">2.00 DM</span></div><input id="labRepulsionRange" type="range" min="0" max="6" value="2" step=".25"></div>
+        <div class="panel-note mt-2">Experimental radial repulsion plus discordant IG. Range is a decay length; zero retains only the previous short-range repulsive potential. Attractive IG at 0% removes the favorable-alignment attraction. The 0.464 DM hard limit is independent of these controls.</div>
+      </div>
+      <div class="control-card">
         <div class="sec-title">Geometry search</div>
         <div class="control-row"><div class="flex items-center justify-between mb-1"><label for="labNeighbor" class="text-[11.5px] text-[#a6b2ca]">Neighbor distance</label><span id="labNeighborValue" class="mono text-[12px] text-[#d6e3ff]">0.65 DM</span></div><input id="labNeighbor" type="range" min=".50" max="1.25" step=".05" value=".65"></div>
         <div id="labScanStatus" class="panel-note mt-2">Scan a frozen snapshot for geometry candidates. Click a Pa to inspect a Compalpha.</div>
@@ -7921,13 +7929,16 @@ const metalphaAssembly = (() => {
 })();
 window.metalphaAssembly=metalphaAssembly;
 
-/* Assembly Lab: the same experimental IG potential as Free relaxation.
+/* Assembly Lab: variable experimental IG attraction and repulsion.
+   Previous IG = attraction 100%, repulsion 100%, extra range 0.
    Geometry classification is a diagnostic only; never used by the solver. */
 function createCompalphaLabEngine(n,target,rng=Math.random){
   const dmin=IC_DIAMETERS[0],contact=dmin+1e-7,dt=.01,sz=n*3;
   const p=new Float64Array(sz),a=new Float64Array(sz),v=new Float64Array(sz),w=new Float64Array(sz),f=new Float64Array(sz),tau=new Float64Array(sz);
   const ix=new Int32Array(n),iy=new Int32Array(n),iz=new Int32Array(n),next=new Int32Array(n),keys=new Float64Array(n);
   let heads=new Int32Array(0),pressure=0,radius=Math.max(target+.1,.56*Math.cbrt(n)),time=0,minimum=Infinity,wallContacts=0,wallForce=0,clusterRadius=0,energy=0;
+  let attraction=0,repulsion=100,repulsionRange=2,nearIMCPairs=0,meanNearest=0;
+  const nearest=new Float64Array(n);
   const dampV=Math.exp(-2.8*dt),dampW=Math.exp(-4.5*dt);
   let spread=radius;
   for(let i=0;i<sz;i+=3){
@@ -7984,28 +7995,43 @@ function createCompalphaLabEngine(n,target,rng=Math.random){
     if(m2<contact*contact&&m2>1e-24){const scale=contact/Math.sqrt(m2)*(1+1e-10);for(let i=0;i<sz;i++)p[i]*=scale;}
   }
   function solve(){
-    f.fill(0);tau.fill(0);minimum=Infinity;wallContacts=0;wallForce=0;energy=0;
+    f.fill(0);tau.fill(0);nearest.fill(Infinity);minimum=Infinity;wallContacts=0;wallForce=0;energy=0;nearIMCPairs=0;
+    const gainA=attraction/100,gainR=repulsion/100,invRange=repulsionRange>0?1/repulsionRange:0;
     for(let i=0;i<sz;i+=3){
       const ai=a[i],aj=a[i+1],ak=a[i+2],xi=p[i],yi=p[i+1],zi=p[i+2];
       for(let j=i+3;j<sz;j+=3){
         let x=p[j]-xi,y=p[j+1]-yi,z=p[j+2]-zi;
         const actual=Math.sqrt(x*x+y*y+z*z);minimum=Math.min(minimum,actual);
+        nearest[i/3]=Math.min(nearest[i/3],actual);nearest[j/3]=Math.min(nearest[j/3],actual);
+        if(actual<=dmin+.005)nearIMCPairs++;
         const r=Math.max(dmin,actual),inv=1/r;
         if(actual>1e-12){const q=1/actual;x*=q;y*=q;z*=q;}else{x=1;y=0;z=0;}
         const bi=a[j],bj=a[j+1],bk=a[j+2],an=ai*x+aj*y+ak*z,bn=bi*x+bj*y+bk*z;
         const c=Math.max(-1,Math.min(1,(3*an*bn-ai*bi-aj*bj-ak*bk)*.5));
-        const h=dmin*inv,h2=h*h,rep=.8*h2*h2,dRep=-4*rep*inv,d=r-1,g=Math.exp(-d*d/.36),dg=-2*d*g/.36,q2=inv*inv;
-        const J=1.5*(.8*q2*g+.2*inv),dJ=1.5*(.8*q2*(dg-2*g*inv)-.2*q2);energy+=rep-J*c;
-        const tx=1.5*(ai*bn+bi*an),ty=1.5*(aj*bn+bj*an),tz=1.5*(ak*bn+bk*an),proj=tx*x+ty*y+tz*z,rad=dRep-dJ*c,fac=J*inv;
+        // Independent repulsive radial potential: original quartic core
+        // plus screened inverse-distance tail, with adjustable decay length.
+        // U_R = gainR * [.8 (D_IMC/r)^4 + 1.5 (D_IMC/r) exp(-r/L)].
+        // L=0 removes the tail. Its derivative always pushes outward.
+        const h=dmin*inv,h2=h*h,core=.8*h2*h2;
+        const tail=gainR>0&&invRange>0?1.5*h*Math.exp(-r*invRange):0;
+        const rep=gainR*(core+tail),dRep=-gainR*(4*core*inv+tail*(inv+invRange));
+        // The angular part has separate gains on the favorable and
+        // discordant branches. Setting gainA=0 removes favorable attraction
+        // and its torque; setting gainR=0 removes continuous repulsion.
+        // The hard IMC bound remains active even when both gains are zero.
+        const angularGain=c>0?gainA:c<0?gainR:(gainA+gainR)*.5,weightedC=angularGain*c;
+        const d=r-1,g=Math.exp(-d*d/.36),dg=-2*d*g/.36,q2=inv*inv;
+        const J=1.5*(.8*q2*g+.2*inv),dJ=1.5*(.8*q2*(dg-2*g*inv)-.2*q2);energy+=rep-J*weightedC;
+        const tx=1.5*(ai*bn+bi*an),ty=1.5*(aj*bn+bj*an),tz=1.5*(ak*bn+bk*an),proj=tx*x+ty*y+tz*z,rad=dRep-dJ*weightedC,fac=J*inv*angularGain;
         let fx=x*rad-fac*(tx-x*proj),fy=y*rad-fac*(ty-y*proj),fz=z*rad-fac*(tz-z*proj);
         const fl2=fx*fx+fy*fy+fz*fz;if(fl2>3600){const s=60/Math.sqrt(fl2);fx*=s;fy*=s;fz*=s;}
         f[i]+=fx;f[i+1]+=fy;f[i+2]+=fz;f[j]-=fx;f[j+1]-=fy;f[j+2]-=fz;
-        const hJ=J*.5,ux=3*bn*x-bi,uy=3*bn*y-bj,uz=3*bn*z-bk,vx=3*an*x-ai,vy=3*an*y-aj,vz=3*an*z-ak;
+        const hJ=J*.5*angularGain,ux=3*bn*x-bi,uy=3*bn*y-bj,uz=3*bn*z-bk,vx=3*an*x-ai,vy=3*an*y-aj,vz=3*an*z-ak;
         tau[i]+=hJ*(aj*uz-ak*uy);tau[i+1]+=hJ*(ak*ux-ai*uz);tau[i+2]+=hJ*(ai*uy-aj*ux);
         tau[j]+=hJ*(bj*vz-bk*vy);tau[j+1]+=hJ*(bk*vx-bi*vz);tau[j+2]+=hJ*(bi*vy-bj*vx);
       }
     }
-    clusterRadius=extent();
+    clusterRadius=extent();meanNearest=nearest.reduce((sum,v)=>sum+v,0)/n;
     if(pressure>0){
       const k=.60*pressure;let sx=0,sy=0,sz0=0;
       for(let i=0;i<sz;i+=3){
@@ -8016,7 +8042,10 @@ function createCompalphaLabEngine(n,target,rng=Math.random){
       sx/=n;sy/=n;sz0/=n;for(let i=0;i<sz;i+=3){f[i]-=sx;f[i+1]-=sy;f[i+2]-=sz0;}
     }
   }
-  function setPressure(level,newTarget=target){target=newTarget;if(pressure===0&&level>0)radius=Math.max(target,extent()+.1);pressure=level;solve();}
+  function setPhysics(level,newTarget=target,newA=attraction,newR=repulsion,newRange=repulsionRange){
+    target=newTarget;if(pressure===0&&level>0)radius=Math.max(target,extent()+.1);
+    pressure=level;attraction=newA;repulsion=newR;repulsionRange=newRange;solve();
+  }
   function step(){
     for(let i=0;i<sz;i+=3){
       for(let k=i;k<i+3;k++){v[k]=(v[k]+f[k]*dt)*dampV;p[k]+=v[k]*dt;w[k]=(w[k]+tau[k]*dt/.13)*dampW;}
@@ -8031,7 +8060,7 @@ function createCompalphaLabEngine(n,target,rng=Math.random){
     enforce();center();if(pressure>0){const d=target-radius;radius+=Math.sign(d)*Math.min(Math.abs(d),.22*dt);}time+=dt;solve();
   }
   center();radius=Math.max(target,extent()+.1);solve();
-  return {n,p,a,dt,step,setPressure,get stats(){return {time,minimum,radius,clusterRadius,wallContacts,wallForce,energy,pressure,target};}};
+  return {n,p,a,dt,step,setPhysics,get stats(){return {time,minimum,meanNearest,nearIMCPairs,radius,clusterRadius,wallContacts,wallForce,energy,pressure,target,attraction,repulsion,repulsionRange};}};
 }
 function scanCompalphaLab(p,a,n,cutoff){
   const ds=new Float64Array(n*n),near=Array.from({length:n},()=>[]),cubes=[],anti=[],alphas=[],triangles=[];
@@ -8081,7 +8110,7 @@ function compalphaLabWorkerMain(){
   function stop(){if(timer!==null)clearTimeout(timer);timer=null;last=0;acc=0;rateStart=0;steps=0;rate=0;}
   function schedule(delay=0){if(!paused&&engine&&timer===null)timer=setTimeout(tick,delay);}
   function tick(){timer=null;if(paused||!engine)return;const now=performance.now();if(last)acc=Math.min(.08,acc+Math.min(.10,Math.max(0,(now-last)/1000))*speed);last=now;let n=0;const start=performance.now();while(acc>=engine.dt&&n<8&&(n===0||performance.now()-start<12)){engine.step();acc-=engine.dt;steps++;n++;}if(performance.now()-lastSent>=80)send();schedule(acc>=engine.dt?0:5);}
-  self.onmessage=e=>{const m=e.data;if(m.type==='init'){stop();id=m.id;engine=createCompalphaLabEngine(m.count,m.target);engine.setPressure(m.pressure,m.target);speed=m.speed;paused=m.paused;send();schedule();return;}if(!engine||m.id!==id)return;if(m.type==='control'){if(engine.stats.pressure!==m.pressure||engine.stats.target!==m.target)engine.setPressure(m.pressure,m.target);if(paused!==m.paused||speed!==m.speed){stop();speed=m.speed;paused=m.paused;}send();schedule();}};
+  self.onmessage=e=>{const m=e.data;if(m.type==='init'){stop();id=m.id;engine=createCompalphaLabEngine(m.count,m.target);engine.setPhysics(m.pressure,m.target,m.attraction,m.repulsion,m.repulsionRange);speed=m.speed;paused=m.paused;send();schedule();return;}if(!engine||m.id!==id)return;if(m.type==='control'){if(engine.stats.pressure!==m.pressure||engine.stats.target!==m.target||engine.stats.attraction!==m.attraction||engine.stats.repulsion!==m.repulsion||engine.stats.repulsionRange!==m.repulsionRange)engine.setPhysics(m.pressure,m.target,m.attraction,m.repulsion,m.repulsionRange);if(paused!==m.paused||speed!==m.speed){stop();speed=m.speed;paused=m.paused;}send();schedule();}};
 }
 
 
@@ -8090,10 +8119,11 @@ const compalphaLab=(()=>{
   root.name='Compalpha Assembly Lab';root.visible=false;scene.add(root);
   let active=false,saved=null,engine=null,paused=false,lastNow=0,acc=0,lastReadout=0,rate=0,rateStart=0,stepsPeriod=0;
   let count=100,pressure=60,target=1.50,speed=1,cutoff=.65,selection=[],candidate=null,scanResult=null;
+  let attraction=0,repulsion=100,repulsionRange=2;
   let worker=null,workerFailed=false,serial=0,pending=false,initializing=false;
   let points=null,axes=null,boundary=null,edges=null,overview=[],detail=[],origins=null,directions=null,visibleIds=[],pointerStart=null;
   const white=new THREE.Color(0xe8f2ff),gold=new THREE.Color(0xffcb65),matrix=new THREE.Matrix4(),zAxis=new THREE.Vector3(0,0,1),raycaster=new THREE.Raycaster(),pointer=new THREE.Vector2();
-  function localInit(){engine=createCompalphaLabEngine(count,target);engine.setPressure(pressure,target);initializing=false;if(active){draw();syncUi();fit();readout(true);}}
+  function localInit(){engine=createCompalphaLabEngine(count,target);engine.setPhysics(pressure,target,attraction,repulsion,repulsionRange);initializing=false;if(active){draw();syncUi();fit();readout(true);}}
   function ensureWorker(){
     if(worker||workerFailed)return !!worker;if(typeof Worker==='undefined'){workerFailed=true;return false;}
     let url;try{
@@ -8110,8 +8140,8 @@ const compalphaLab=(()=>{
       return true;
     }catch(e){if(url)URL.revokeObjectURL(url);workerFailed=true;worker=null;return false;}
   }
-  function post(){if(worker)worker.postMessage({type:'control',id:serial,pressure,target,speed,paused:paused||!active});}
-  function physicsControl(){if(worker)post();else if(engine)engine.setPressure(pressure,target);}
+  function post(){if(worker)worker.postMessage({type:'control',id:serial,pressure,target,attraction,repulsion,repulsionRange,speed,paused:paused||!active});}
+  function physicsControl(){if(worker)post();else if(engine)engine.setPhysics(pressure,target,attraction,repulsion,repulsionRange);}
   function lineBuffer(cap,color,opacity){
     const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(new Float32Array(cap*3),3).setUsage(THREE.DynamicDrawUsage));g.setDrawRange(0,0);
     const o=new THREE.LineSegments(g,new THREE.LineBasicMaterial({color,transparent:true,opacity,depthWrite:false}));o.frustumCulled=false;root.add(o);return o;
@@ -8175,12 +8205,15 @@ const compalphaLab=(()=>{
   function readout(force=false){
     if(!engine)return;const now=performance.now();if(!force&&now-lastReadout<300)return;lastReadout=now;
     if(!worker){if(!rateStart)rateStart=now;if(now-rateStart>=1000){rate=stepsPeriod*engine.dt/((now-rateStart)/1000);stepsPeriod=0;rateStart=now;}}
-    const s=engine.stats;$('labStats').textContent=engine.n+' Cα · '+(engine.n*(engine.n-1)/2).toLocaleString('en-US')+' pair interactions\nMin. Pa–Pa: '+s.minimum.toFixed(4)+' DM · IMC limit: 0.464 DM\nCluster radius: '+s.clusterRadius.toFixed(3)+' DM\n'+(pressure?'Boundary radius: '+s.radius.toFixed(3)+' DM · '+s.wallContacts+' outside\nWall |F|: '+s.wallForce.toFixed(2):'External pressure: Off')+'\nSimulated time: '+s.time.toFixed(2)+' s · '+(paused?'Paused':rate.toFixed(2)+'× actual speed')+'\nPhysics: '+(worker?'Background worker':'Main thread');
+    const s=engine.stats;$('labStats').textContent=engine.n+' Cα · '+(engine.n*(engine.n-1)/2).toLocaleString('en-US')+' pair interactions\nMin. Pa–Pa: '+s.minimum.toFixed(4)+' DM · IMC limit: 0.464 DM\nMean nearest Pa–Pa: '+s.meanNearest.toFixed(4)+' DM\nPairs near IMC (≤0.469 DM): '+s.nearIMCPairs+'\nCluster radius: '+s.clusterRadius.toFixed(3)+' DM\n'+(pressure?'Boundary radius: '+s.radius.toFixed(3)+' DM · '+s.wallContacts+' outside\nWall |F|: '+s.wallForce.toFixed(2):'External pressure: Off')+'\nSimulated time: '+s.time.toFixed(2)+' s · '+(paused?'Paused':rate.toFixed(2)+'× actual speed')+'\nPhysics: '+(worker?'Background worker':'Main thread');
   }
   function syncUi(){
     $('labCountValue').textContent=$('labCount').value+(Number($('labCount').value)!==count?' (apply)':'');
     $('labRun').textContent=paused?'Resume':'Pause';$('labRun').setAttribute('aria-pressed',String(!paused));$('labRun').classList.toggle('active',!paused);
     $('labSpeedValue').textContent=speed.toFixed(2)+'×';$('labPressureValue').textContent=pressure?pressure+'%':'Off';$('labRadiusValue').textContent=target.toFixed(2)+' DM';$('labNeighborValue').textContent=cutoff.toFixed(2)+' DM';
+    $('labAttraction').value=String(attraction);$('labRepulsion').value=String(repulsion);$('labRepulsionRange').value=String(repulsionRange);
+    $('labAttractionValue').textContent=attraction?attraction+'%':'Off';$('labRepulsionValue').textContent=repulsion?repulsion+'%':'Off';$('labRepulsionRangeValue').textContent=repulsionRange?repulsionRange.toFixed(2)+' DM':'Short range only';
+    for(const [id,on] of [['labRepulsionOnly',attraction===0&&repulsion===100&&repulsionRange===2],['labPreviousIG',attraction===100&&repulsion===100&&repulsionRange===0]]){$(id).classList.toggle('active',on);$(id).setAttribute('aria-pressed',String(on));}
     $('labFocus').disabled=$('labClear').disabled=$('labHideOthers').disabled=!selection.length;$('labScan').disabled=!engine;
   }
   function setSelection(ids,c=null){
@@ -8202,7 +8235,7 @@ const compalphaLab=(()=>{
     count=desired;pending=false;engine=null;clearScan();selection=[];candidate=null;$('labSelection').textContent='No selection';paused=false;lastNow=0;acc=0;rate=0;rateStart=0;stepsPeriod=0;syncUi();
     if(ensureWorker()){
       initializing=true;serial++;build();points.count=0;axes.geometry.setDrawRange(0,0);edges.geometry.setDrawRange(0,0);boundary.visible=false;overview.forEach(o=>o.visible=false);detail.forEach(o=>o.visible=false);
-      $('labStats').textContent='Scattering '+count+' Cα…';worker.postMessage({type:'init',id:serial,count,target,pressure,speed,paused:!active});
+      $('labStats').textContent='Scattering '+count+' Cα…';worker.postMessage({type:'init',id:serial,count,target,pressure,attraction,repulsion,repulsionRange,speed,paused:!active});
     }else localInit();
   }
   function scan(){if(!engine)return;if(worker){pending=true;setPaused(true);$('labScanStatus').textContent='Analyzing frozen snapshot…';}else{setPaused(true);performScan();}}
@@ -8230,6 +8263,12 @@ const compalphaLab=(()=>{
   }
   $('labCount').oninput=()=>syncUi();$('labScatter').onclick=reset;$('labRun').onclick=()=>setPaused(!paused);$('labFit').onclick=()=>fit();$('labScan').onclick=scan;
   $('labSpeed').oninput=e=>{speed=Number(e.target.value);post();syncUi();};$('labPressure').oninput=e=>{pressure=Number(e.target.value);physicsControl();syncUi();draw();readout(true);};$('labRadius').oninput=e=>{target=Number(e.target.value);physicsControl();syncUi();draw();readout(true);};
+  function changeIG(a,r,range){attraction=a;repulsion=r;repulsionRange=range;physicsControl();syncUi();readout(true);}
+  $('labAttraction').oninput=e=>changeIG(Number(e.target.value),repulsion,repulsionRange);
+  $('labRepulsion').oninput=e=>changeIG(attraction,Number(e.target.value),repulsionRange);
+  $('labRepulsionRange').oninput=e=>changeIG(attraction,repulsion,Number(e.target.value));
+  $('labRepulsionOnly').onclick=()=>changeIG(0,100,2);
+  $('labPreviousIG').onclick=()=>changeIG(100,100,0);
   $('labNeighbor').oninput=e=>{cutoff=Number(e.target.value);if(scanResult)clearScan('Neighbor distance changed. Scan again.');syncUi();};
   $('labCandidate').onchange=e=>{const c=e.target.value!==''?scanResult?.candidates[Number(e.target.value)]:null;setSelection(c?c.indices:[],c);};
   $('labFocus').onclick=()=>fit(true);$('labClear').onclick=()=>{$('labCandidate').value='';setSelection([]);};
