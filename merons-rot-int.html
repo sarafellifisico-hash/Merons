@@ -7670,7 +7670,9 @@ const metalphaAssembly = (() => {
     }
     syncVisible();
     transition=animate&&n>1?{start:performance.now(),starts,targets}:null;
-    syncUi();updateLinks();fit(true);
+    // Guided additions/removals preserve the observer's chosen camera pose.
+    // Fit view, Reset and entering a mode still offer explicit reframing.
+    syncUi();updateLinks();
   }
   // Experimental orientation-dependent Rotating Interaction.
   // No target arrangement is encoded here: every Eα direction is dynamic.
