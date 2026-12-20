@@ -1091,6 +1091,24 @@ body.pair-mode.magnet-gravity-active #panel:not(.minimized) { top:16px!important
         <div class="panel-note mt-2">Experimental radial repulsion plus discordant IG. Range is a decay length; zero retains only the previous short-range repulsive potential. Attractive IG at 0% removes the favorable-alignment attraction. The 0.464 DM hard limit is independent of these controls.</div>
       </div>
       <div class="control-card">
+        <div class="sec-title">Automatic Metalpha Search</div>
+        <div class="panel-note">Independent 12 Cα trials. The target geometry is used only for scoring, never as a force.</div>
+        <label for="labAutoLimit" class="text-[11.5px] text-[#a6b2ca] mt-2 block">Trial budget</label>
+        <select id="labAutoLimit" class="force-action mt-1" style="width:100%;text-align:left">
+          <option value="1000">1,000 trials</option><option value="10000" selected>10,000 trials</option><option value="100000">100,000 trials</option><option value="0">Continuous</option>
+        </select>
+        <div class="force-action-grid mt-2">
+          <button type="button" id="labAutoRun" class="force-action">Start search</button>
+          <button type="button" id="labAutoReset" class="force-action">Reset search</button>
+        </div>
+        <div id="labAutoStatus" class="mono text-[11px] text-[#a6b2ca] mt-2" style="white-space:pre-line" aria-live="polite">Ready · 0 trials</div>
+        <label for="labAutoCandidate" class="text-[11.5px] text-[#a6b2ca] mt-2 block">Best results</label>
+        <select id="labAutoCandidate" class="force-action mt-1" style="width:100%;text-align:left" disabled><option value="">No results yet</option></select>
+        <div id="labAutoDetail" class="mono text-[11px] text-[#a6b2ca] mt-2" style="white-space:pre-line">Search first to obtain reproducible results.</div>
+        <div class="force-action-grid mt-2"><button type="button" id="labAutoShow" class="force-action" disabled>Show result</button><button type="button" id="labAutoReplay" class="force-action" disabled>Replay from scatter</button></div>
+        <div class="panel-note mt-2">Qualifying shells undergo longer tests under pressure and after pressure release. Success requires four disjoint face triads with coherent circulation and a persistent shell. Search pauses on success. Completed results are saved in this browser; an unfinished trial restarts after reload.</div>
+      </div>
+      <div class="control-card">
         <div class="sec-title">Geometry search</div>
         <div class="control-row"><div class="flex items-center justify-between mb-1"><label for="labNeighbor" class="text-[11.5px] text-[#a6b2ca]">Neighbor distance</label><span id="labNeighborValue" class="mono text-[12px] text-[#d6e3ff]">0.65 DM</span></div><input id="labNeighbor" type="range" min=".50" max="1.25" step=".05" value=".65"></div>
         <div id="labScanStatus" class="panel-note mt-2">Scan a frozen snapshot for geometry candidates. Click a Pa to inspect a Compalpha.</div>
@@ -2870,8 +2888,8 @@ function renderRecordingFrame(now = performance.now(), force = false) {
     );
     uniforms.resolution.value.set(profile.width, profile.height);
     uniforms.lineWidth.value = sourceLine.userData.lightFilament
-      ? FILAMENT_CI_LINE_WIDTH * Math.min(profile.width, profile.height) / 1080
-      : profile.ciLineWidth;
+      ? FILAMENT_CI_LINE_WIDTH * CI_WIDTH_SCALE[layerIndex] * Math.min(profile.width, profile.height) / 1080
+      : profile.ciLineWidth * CI_WIDTH_SCALE[layerIndex];
     uniforms.luminanceLift.value = profile.ciLuminanceLift;
     uniforms.nearPlane.value = recordingCamera.near;
     wideLine.visible = energyLine ? energyLine.visible : sourceLine.visible;
@@ -3662,6 +3680,9 @@ const ENERGY_CI_LINE_WIDTH = 2.6; // largura original em px CSS
 // Experimental light filament: only the lone Metalpha at 12 meridians.
 // Its luminous core is narrow; a wider Gaussian falloff creates the soft aura.
 const FILAMENT_CI_LINE_WIDTH = 28.0;
+// Screen-space width decreases monotonically from ExC to IMC. Preserve
+// the glow/core profile and avoid making the innermost circles subpixel.
+const CI_WIDTH_SCALE = [.32, .44, .62, .75, .88, 1.0];
 function useMetalphaLightFilament(meronIndex, meridianCount) {
   return meronIndex === 0 && currentMeronCount === 1 && !pairMode && meridianCount === 12;
 }
@@ -3780,7 +3801,7 @@ function getRecordingWideMaterial(layerIndex, lightFilament = false) {
       lineColor: { value: new THREE.Color(LAYER_DEFS[layerIndex].cor) },
       lineOpacity: { value: LAYER_DEFS[layerIndex].opacidade },
       resolution: { value: new THREE.Vector2(1920, 1080) },
-      lineWidth: { value: lightFilament ? FILAMENT_CI_LINE_WIDTH : 2 },
+      lineWidth: { value: (lightFilament ? FILAMENT_CI_LINE_WIDTH : 2) * CI_WIDTH_SCALE[layerIndex] },
       filamentProfile: { value: lightFilament ? 1.0 : 0.0 },
       luminanceLift: { value: 0 },
       nearPlane: { value: 0.1 }
@@ -3934,7 +3955,7 @@ function getEnergyCIMaterial(layerIndex, lightFilament = false) {
       lineColor: { value: new THREE.Color(LAYER_DEFS[layerIndex].cor) },
       lineOpacity: { value: LAYER_DEFS[layerIndex].opacidade },
       resolution: { value: new THREE.Vector2(1920, 1080) },
-      lineWidth: { value: lightFilament ? FILAMENT_CI_LINE_WIDTH : ENERGY_CI_LINE_WIDTH },
+      lineWidth: { value: (lightFilament ? FILAMENT_CI_LINE_WIDTH : ENERGY_CI_LINE_WIDTH) * CI_WIDTH_SCALE[layerIndex] },
       filamentProfile: { value: lightFilament ? 1.0 : 0.0 },
       nearPlane: { value: 0.1 }
     },
@@ -4061,7 +4082,7 @@ function syncEnergyCILines() {
     const uniforms = material.uniforms;
     uniforms.resolution.value.set(Math.max(1, size.x), Math.max(1, size.y));
     uniforms.lineWidth.value = (uniforms.filamentProfile.value > 0.5
-      ? FILAMENT_CI_LINE_WIDTH : ENERGY_CI_LINE_WIDTH) * pixelRatio;
+      ? FILAMENT_CI_LINE_WIDTH : ENERGY_CI_LINE_WIDTH) * CI_WIDTH_SCALE[layerIndex] * pixelRatio;
     const srcMat = layerMaterials && layerMaterials[layerIndex];
     if (srcMat) {
       uniforms.lineColor.value.copy(srcMat.color);
@@ -8104,13 +8125,172 @@ function scanCompalphaLab(p,a,n,cutoff){
   cubes.sort((a,b)=>a.error-b.error);anti.sort((a,b)=>a.error-b.error);
   return {triCount,alphaCount,shellCount,antiCount,neighborPairs:near.reduce((s,x)=>s+x.length,0)/2,candidates:[...cubes,...anti,...alphas,...triangles]};
 }
+// Deterministic seeds reproduce the initial random Pa positions and Ea directions.
+function meronicSeededRandom(seed){
+  return ()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
+}
+// Diagnostic only: no reference geometry is supplied to the integrator.
+// A triad must occupy an actual triangular face and have coherent circulation.
+function assessMetalphaSearch(p,a){
+  const n=12,point=i=>[p[3*i],p[3*i+1],p[3*i+2]],axis=i=>[a[3*i],a[3*i+1],a[3*i+2]];
+  const add=(u,v)=>u.map((x,i)=>x+v[i]),sub=(u,v)=>u.map((x,i)=>x-v[i]),scale=(u,s)=>u.map(x=>x*s);
+  const dot=(u,v)=>u[0]*v[0]+u[1]*v[1]+u[2]*v[2],norm=u=>Math.hypot(...u),unit=u=>scale(u,1/(norm(u)||1));
+  const cross=(u,v)=>[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]];
+  const pts=Array.from({length:n},(_,i)=>point(i)),center=scale(pts.reduce(add,[0,0,0]),1/n),q=pts.map(v=>sub(v,center));
+  const radii=q.map(norm),r=radii.reduce((v,x)=>v+x,0)/n;
+  if(!Number.isFinite(r)||r<=1e-9)return {score:999,error:999,radius:0,edges:0,neighbors:0,triads:0,coherentTriads:0,match:false};
+  const ds=[],degrees=Array(n).fill(0),edge=Array.from({length:n},()=>Array(n).fill(false));
+  let edges=0,min=Infinity;
+  for(let i=0;i<n;i++)for(let j=i+1;j<n;j++){
+    const length=norm(sub(q[i],q[j]));min=Math.min(min,length);const d=length/r;ds.push(d);
+    if(Math.abs(d-1)<=.12){edge[i][j]=edge[j][i]=true;edges++;degrees[i]++;degrees[j]++;}
+  }
+  ds.sort((a,b)=>a-b);
+  const error=Math.sqrt(ds.reduce((s,d,i)=>s+(d-(i<24?1:i<36?Math.SQRT2:i<60?Math.sqrt(3):2))**2,0)/66);
+  const rad=radii.map(d=>Math.abs(d/r-1)),radRms=Math.sqrt(rad.reduce((s,d)=>s+d*d,0)/n);
+  const anti=Math.max(...q.map((v,i)=>Math.min(...q.filter((_,j)=>j!==i).map(w=>norm(add(v,w))/r))));
+  const neighbors=degrees.filter(d=>d===4).length;
+  const match=error<=.035&&Math.max(...rad)<=.12&&anti<=.20&&neighbors===12&&r>=.4&&r<=1.4375&&min>=.464-1e-6;
+  const faces=[[],[]],tol=Math.cos(25*Math.PI/180);
+  for(let i=0;i<n;i++)for(let j=i+1;j<n;j++)if(edge[i][j])for(let k=j+1;k<n;k++)if(edge[i][k]&&edge[j][k]){
+    const ids=[i,j,k],c=scale(ids.map(i=>q[i]).reduce(add,[0,0,0]),1/3);
+    let normal=unit(cross(sub(q[j],q[i]),sub(q[k],q[i])));if(dot(normal,c)<0)normal=scale(normal,-1);
+    const align=ids.map(i=>dot(axis(i),unit(cross(normal,sub(q[i],c)))));
+    const mask=(1<<i)|(1<<j)|(1<<k);
+    if(align.every(v=>v>=tol))faces[0].push(mask);
+    if(align.every(v=>v<=-tol))faces[1].push(mask);
+  }
+  // All selected face triads share the same outward circulation, up to
+  // reversal of the whole structure. No vertex may belong to two triads.
+  let triads=0,coherentTriads=0;
+  for(const list of [...faces,[...faces[0],...faces[1]]]){let masks=new Set([0]);for(const face of list)for(const m of [...masks])if(!(m&face))masks.add(m|face);
+    for(let m of masks){let c=0;while(m){m&=m-1;c++;}triads=Math.max(triads,c/3);if(list===faces[0]||list===faces[1])coherentTriads=Math.max(coherentTriads,c/3);}
+  }
+  const score=error+.25*radRms+.06*anti+.003*Math.abs(edges-24)+.002*(12-neighbors)+ .009*(4-triads)+.006*(4-coherentTriads)+.008*Math.abs(r-1);
+  return {score,error,radius:r,edges,neighbors,triads,coherentTriads,match,min};
+}
+// Run exact 12-Ca physics in a separate worker, independent of the viewport.
+function metalphaSearchWorkerMain(){
+  const TOP=12,baseTrials=[
+    {seed:4157197428,A:10,R:70,L:5.5,P:70,radius:.45,staged:true},
+    {seed:494234955,A:30,R:195,L:3.5,P:90,radius:.45,staged:false},
+    {seed:3632953913,A:25,R:270,L:4.75,P:100,radius:.65,staged:false},
+    {seed:1628765671,A:0,R:115,L:.5,P:45,radius:1.3,staged:false}
+  ];
+  let running=false,limit=0,completed=0,cubes=0,confined=0,full=0,released=0,results=[],current=null,timer=null,lastSent=0,started=0,elapsed=0,reason='';
+  const rand=(lo,hi)=>Math.floor(Math.random()*(hi-lo+1))+lo,clip=(x,l,h)=>Math.max(l,Math.min(h,x));
+  const jitter=(x,step,span,l,h)=>clip(Math.round(x/step+rand(-span,span))*step,l,h);
+  function recipe(){
+    if(completed<baseTrials.length)return {...baseTrials[completed]};
+    const seed=rand(0,4294967295),mode=rand(0,5);
+    if(results.length&&Math.random()<.65){
+      const q=results[rand(0,Math.min(results.length-1,5))].recipe;
+      return {seed,A:jitter(q.A,5,8,0,300),R:jitter(q.R,5,12,0,300),L:jitter(q.L,.25,5,0,6),P:jitter(q.P,5,5,0,100),
+        radius:jitter(q.radius,.05,6,.30,2),staged:Math.random()<.2?!q.staged:q.staged};
+    }
+    return {seed,A:mode===0?0:mode<3?rand(1,12)*5:rand(1,60)*5,R:rand(1,60)*5,L:rand(0,24)*.25,P:rand(3,20)*5,radius:rand(6,40)*.05,staged:mode===3||mode===4};
+  }
+  const better=(x,y)=>!y||(x.match!==y.match?x.match:x.score<y.score);
+  function begin(){
+    const r=recipe(),e=createCompalphaLabEngine(12,r.radius,meronicSeededRandom(r.seed));
+    e.setPhysics(r.P,r.radius,r.staged?0:r.A,r.R,r.L);
+    current={recipe:r,e,i:0,best:null,ever:false,geomStreak:0,alphaStreak:0,confinedStable:false,confinedFull:false,releaseStable:false,releaseFull:false,phase:'screen'};
+  }
+  function sample(t){
+    const s={...assessMetalphaSearch(t.e.p,t.e.a),step:t.i};
+    if(s.match)t.ever=true;
+    t.geomStreak=s.match?t.geomStreak+1:0;t.alphaStreak=s.match&&s.coherentTriads===4?t.alphaStreak+1:0;
+    if(t.phase!=='release'&&better(s,t.best))t.best=s;
+    if(t.i===3200){
+      if(!t.ever)return finish(t);
+      t.phase='confined';t.geomStreak=0;t.alphaStreak=0;
+    }
+    if(t.i===12000){
+      t.confinedStable=t.geomStreak>=5;t.confinedFull=t.alphaStreak>=5;
+      if(t.confinedStable){t.best=s;t.phase='release';t.geomStreak=0;t.alphaStreak=0;t.e.setPhysics(0,t.recipe.radius,t.recipe.A,t.recipe.R,t.recipe.L);}
+      else return finish(t);
+    }
+    if(t.i===18000){
+      t.releaseStable=t.geomStreak>=5;t.releaseFull=t.alphaStreak>=5&&t.confinedFull;
+      if(t.releaseStable)t.best=s;
+      return finish(t);
+    }
+  }
+  function rank(x){return (x.releaseFull?1e4:0)+(x.confinedFull?1000:0)+(x.releaseStable?300:0)+(x.confinedStable?100:0)+(x.best.match?10:0)+x.best.triads*.5-x.best.score;}
+  function finish(t){
+    completed++;if(t.ever)cubes++;if(t.confinedStable)confined++;if(t.confinedFull)full++;if(t.releaseFull)released++;
+    if(t.best){const record={id:completed,recipe:t.recipe,best:t.best,confinedStable:t.confinedStable,confinedFull:t.confinedFull,releaseStable:t.releaseStable,releaseFull:t.releaseFull};
+      results.push(record);results.sort((a,b)=>rank(b)-rank(a));results=results.slice(0,TOP);}
+    current=null;
+    if(t.releaseFull){reason='Full Metalpha candidate survived pressure release';stop();}
+    else if(limit&&completed>=limit){reason='Trial budget completed';stop();}
+    else report();
+  }
+  function report(force=false){
+    const now=performance.now();if(!force&&now-lastSent<350)return;lastSent=now;
+    self.postMessage({running,completed,cubes,confined,full,released,results,reason,elapsed:(elapsed+(running?now-started:0))/1000,
+      phase:current?.phase||'',step:current?.i||0});
+  }
+  function stop(){if(running)elapsed+=performance.now()-started;running=false;if(timer!==null)clearTimeout(timer);timer=null;report(true);}
+  function tick(){
+    timer=null;if(!running)return;
+    const until=performance.now()+38;
+    do{
+      if(!current)begin();const t=current,r=t.recipe;
+      if(r.staged&&t.i===800)t.e.setPhysics(r.P,r.radius,r.A,r.R,r.L);
+      t.e.step();t.i++;
+      if(t.i>=400&&t.i%100===0)sample(t);
+    }while(running&&performance.now()<until);
+    report();if(running)timer=setTimeout(tick,0);
+  }
+  self.onmessage=e=>{
+    const m=e.data;
+    if(m.type==='start'&&!running){limit=m.limit;reason='';if(limit&&completed>=limit){reason='Choose a larger budget or reset';return report(true);}running=true;started=performance.now();report(true);tick();}
+    else if(m.type==='restore'&&!running){const d=m.data;completed=d.completed;cubes=d.cubes;confined=d.confined;full=d.full;released=d.released;results=d.results.slice(0,TOP);elapsed=d.elapsed*1000;current=null;reason='Saved search restored';report(true);}
+    else if(m.type==='pause'){reason='Paused';stop();}
+    else if(m.type==='reset'){stop();completed=cubes=confined=full=released=0;results=[];current=null;elapsed=0;reason='';report(true);}
+  };
+}
+
 function compalphaLabWorkerMain(){
-  let engine=null,id=0,paused=true,speed=1,timer=null,last=0,acc=0,lastSent=0,rateStart=0,steps=0,rate=0;
-  function send(){if(!engine)return;const now=performance.now();if(!rateStart)rateStart=now;if(now-rateStart>=1000){rate=steps*engine.dt/((now-rateStart)/1000);steps=0;rateStart=now;}const p=engine.p.slice(),a=engine.a.slice();self.postMessage({id,n:engine.n,p,a,stats:engine.stats,rate:paused?0:rate,paused},[p.buffer,a.buffer]);lastSent=now;}
+  let engine=null,id=0,paused=true,speed=1,timer=null,last=0,acc=0,lastSent=0,rateStart=0,steps=0,rate=0,replay=null,replayStep=0,replayFast=false;
+  function send(done=false){
+    if(!engine)return;const now=performance.now();if(!rateStart)rateStart=now;if(now-rateStart>=1000){rate=steps*engine.dt/((now-rateStart)/1000);steps=0;rateStart=now;}
+    const p=engine.p.slice(),a=engine.a.slice();self.postMessage({id,n:engine.n,p,a,stats:engine.stats,rate:paused?0:rate,paused,replaying:!!replay,replayDone:done},[p.buffer,a.buffer]);lastSent=now;
+  }
   function stop(){if(timer!==null)clearTimeout(timer);timer=null;last=0;acc=0;rateStart=0;steps=0;rate=0;}
   function schedule(delay=0){if(!paused&&engine&&timer===null)timer=setTimeout(tick,delay);}
-  function tick(){timer=null;if(paused||!engine)return;const now=performance.now();if(last)acc=Math.min(.08,acc+Math.min(.10,Math.max(0,(now-last)/1000))*speed);last=now;let n=0;const start=performance.now();while(acc>=engine.dt&&n<8&&(n===0||performance.now()-start<12)){engine.step();acc-=engine.dt;steps++;n++;}if(performance.now()-lastSent>=80)send();schedule(acc>=engine.dt?0:5);}
-  self.onmessage=e=>{const m=e.data;if(m.type==='init'){stop();id=m.id;engine=createCompalphaLabEngine(m.count,m.target);engine.setPhysics(m.pressure,m.target,m.attraction,m.repulsion,m.repulsionRange);speed=m.speed;paused=m.paused;send();schedule();return;}if(!engine||m.id!==id)return;if(m.type==='control'){if(engine.stats.pressure!==m.pressure||engine.stats.target!==m.target||engine.stats.attraction!==m.attraction||engine.stats.repulsion!==m.repulsion||engine.stats.repulsionRange!==m.repulsionRange)engine.setPhysics(m.pressure,m.target,m.attraction,m.repulsion,m.repulsionRange);if(paused!==m.paused||speed!==m.speed){stop();speed=m.speed;paused=m.paused;}send();schedule();}};
+  function oneStep(){
+    if(replay){const r=replay.recipe;
+      if(r.staged&&replayStep===800)engine.setPhysics(r.P,r.radius,r.A,r.R,r.L);
+      if(replayStep===12000)engine.setPhysics(0,r.radius,r.A,r.R,r.L);
+    }
+    engine.step();steps++;
+    if(replay&&++replayStep>=replay.best.step){replay=null;replayFast=false;paused=true;stop();send(true);return false;}
+    return true;
+  }
+  function tick(){
+    timer=null;if(paused||!engine)return;const now=performance.now();
+    if(replayFast){const until=now+35;while(performance.now()<until)if(!oneStep())return;if(performance.now()-lastSent>=150)send();schedule();return;}
+    if(last)acc=Math.min(.08,acc+Math.min(.10,Math.max(0,(now-last)/1000))*speed);last=now;let n=0;const start=performance.now();
+    while(acc>=engine.dt&&n<8&&(n===0||performance.now()-start<12)){acc-=engine.dt;n++;if(!oneStep())return;}
+    if(performance.now()-lastSent>=80)send();schedule(acc>=engine.dt?0:5);
+  }
+  self.onmessage=e=>{
+    const m=e.data;
+    if(m.type==='init'||m.type==='replay'){
+      stop();id=m.id;replay=m.type==='replay'?m.result:null;replayStep=0;replayFast=!!m.fast;
+      if(replay){const r=replay.recipe;engine=createCompalphaLabEngine(12,r.radius,meronicSeededRandom(r.seed));engine.setPhysics(r.P,r.radius,r.staged?0:r.A,r.R,r.L);}
+      else{engine=createCompalphaLabEngine(m.count,m.target);engine.setPhysics(m.pressure,m.target,m.attraction,m.repulsion,m.repulsionRange);}
+      speed=m.speed;paused=m.paused;send();schedule();return;
+    }
+    if(!engine||m.id!==id)return;
+    if(m.type==='control'){
+      if(m.cancelReplay){replay=null;replayFast=false;}
+      if(!replay&&(engine.stats.pressure!==m.pressure||engine.stats.target!==m.target||engine.stats.attraction!==m.attraction||engine.stats.repulsion!==m.repulsion||engine.stats.repulsionRange!==m.repulsionRange))engine.setPhysics(m.pressure,m.target,m.attraction,m.repulsion,m.repulsionRange);
+      if(paused!==m.paused||speed!==m.speed){stop();speed=m.speed;paused=m.paused;}send();schedule();
+    }
+  };
 }
 
 
@@ -8121,27 +8301,40 @@ const compalphaLab=(()=>{
   let count=100,pressure=60,target=1.50,speed=1,cutoff=.65,selection=[],candidate=null,scanResult=null;
   let attraction=0,repulsion=100,repulsionRange=2;
   let worker=null,workerFailed=false,serial=0,pending=false,initializing=false;
+  let autoWorker=null,autoRunning=false,autoResults=[],autoSelected='',autoReplayActive=false,autoReplayRecord=null,autoSaved=null,autoOptionSignature='';
+  const autoStorageKey='tuidg-metalpha-search-v1';
   let points=null,axes=null,boundary=null,edges=null,overview=[],detail=[],origins=null,directions=null,visibleIds=[],pointerStart=null;
   const white=new THREE.Color(0xe8f2ff),gold=new THREE.Color(0xffcb65),matrix=new THREE.Matrix4(),zAxis=new THREE.Vector3(0,0,1),raycaster=new THREE.Raycaster(),pointer=new THREE.Vector2();
   function localInit(){engine=createCompalphaLabEngine(count,target);engine.setPhysics(pressure,target,attraction,repulsion,repulsionRange);initializing=false;if(active){draw();syncUi();fit();readout(true);}}
   function ensureWorker(){
     if(worker||workerFailed)return !!worker;if(typeof Worker==='undefined'){workerFailed=true;return false;}
     let url;try{
-      const source='const IC_DIAMETERS='+JSON.stringify(IC_DIAMETERS)+';\n'+createCompalphaLabEngine.toString()+';\n('+compalphaLabWorkerMain.toString()+')();';
+      const source='const IC_DIAMETERS='+JSON.stringify(IC_DIAMETERS)+';\n'+createCompalphaLabEngine.toString()+';\n'+meronicSeededRandom.toString()+';\n('+compalphaLabWorkerMain.toString()+')();';
       url=URL.createObjectURL(new Blob([source],{type:'text/javascript'}));worker=new Worker(url);URL.revokeObjectURL(url);
       worker.onmessage=e=>{
         const m=e.data;if(m.id!==serial)return;const fresh=initializing;
-        if(paused&&scanResult&&!pending&&!m.paused)return;
+        if(paused&&scanResult&&!pending&&!m.paused&&!autoReplayActive)return;
         engine={n:m.n,p:m.p,a:m.a,stats:m.stats,dt:.01};initializing=false;rate=m.rate;
+        if(autoReplayActive){
+          pressure=m.stats.pressure;target=m.stats.target;attraction=m.stats.attraction;repulsion=m.stats.repulsion;repulsionRange=m.stats.repulsionRange;
+          $('labPressure').value=String(pressure);$('labRadius').value=String(target);syncUi();
+        }
+        if(m.replayDone&&autoReplayActive){
+          const result=autoReplayRecord;autoReplayActive=false;autoReplayRecord=null;paused=true;
+          const check=assessMetalphaSearch(engine.p,engine.a);
+          if(check.match){setSelection(Array.from({length:12},(_,i)=>i),{kind:'Reproduced cuboctahedral candidate',error:check.error,radius:check.radius,centerIndex:-1});}
+          $('labScanStatus').textContent='Replayed seed '+result.recipe.seed+' · '+(check.match?'Cuboctahedral candidate':'Closest snapshot')+' · '+check.triads+'/4 circulating face triads.';
+          if(active){draw();fit();syncUi();readout(true);}
+        }
         if(active){draw();if(fresh){syncUi();fit();}readout(true);}
-        if(pending&&m.paused){pending=false;performScan();}
+        if(pending&&m.paused&&!autoReplayActive){pending=false;performScan();}
       };
-      worker.onerror=()=>{if(worker)worker.terminate();worker=null;workerFailed=true;pending=false;clearScan('Background worker unavailable; main-thread fallback.');setSelection([]);localInit();};
+      worker.onerror=()=>{if(worker)worker.terminate();worker=null;workerFailed=true;pending=false;autoReplayActive=false;autoReplayRecord=null;clearScan('Background worker unavailable; main-thread fallback. Replay interrupted.');setSelection([]);localInit();};
       return true;
     }catch(e){if(url)URL.revokeObjectURL(url);workerFailed=true;worker=null;return false;}
   }
-  function post(){if(worker)worker.postMessage({type:'control',id:serial,pressure,target,attraction,repulsion,repulsionRange,speed,paused:paused||!active});}
-  function physicsControl(){if(worker)post();else if(engine)engine.setPhysics(pressure,target,attraction,repulsion,repulsionRange);}
+  function post(cancelReplay=false){if(worker)worker.postMessage({type:'control',id:serial,pressure,target,attraction,repulsion,repulsionRange,speed,paused:paused||!active,cancelReplay});}
+  function physicsControl(){if(worker){const cancel=autoReplayActive;autoReplayActive=false;autoReplayRecord=null;if(cancel)$('labScanStatus').textContent='Replay interrupted by manual physics controls.';post(cancel);}else if(engine)engine.setPhysics(pressure,target,attraction,repulsion,repulsionRange);}
   function lineBuffer(cap,color,opacity){
     const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(new Float32Array(cap*3),3).setUsage(THREE.DynamicDrawUsage));g.setDrawRange(0,0);
     const o=new THREE.LineSegments(g,new THREE.LineBasicMaterial({color,transparent:true,opacity,depthWrite:false}));o.frustumCulled=false;root.add(o);return o;
@@ -8214,7 +8407,7 @@ const compalphaLab=(()=>{
     $('labAttraction').value=String(attraction);$('labRepulsion').value=String(repulsion);$('labRepulsionRange').value=String(repulsionRange);
     $('labAttractionValue').textContent=attraction?attraction+'%':'Off';$('labRepulsionValue').textContent=repulsion?repulsion+'%':'Off';$('labRepulsionRangeValue').textContent=repulsionRange?repulsionRange.toFixed(2)+' DM':'Short range only';
     for(const [id,on] of [['labRepulsionOnly',attraction===0&&repulsion===100&&repulsionRange===2],['labPreviousIG',attraction===100&&repulsion===100&&repulsionRange===0]]){$(id).classList.toggle('active',on);$(id).setAttribute('aria-pressed',String(on));}
-    $('labFocus').disabled=$('labClear').disabled=$('labHideOthers').disabled=!selection.length;$('labScan').disabled=!engine;
+    $('labFocus').disabled=$('labClear').disabled=$('labHideOthers').disabled=!selection.length;$('labScan').disabled=!engine||autoReplayActive;
   }
   function setSelection(ids,c=null){
     selection=ids.slice();candidate=c;let label='No selection';
@@ -8230,6 +8423,7 @@ const compalphaLab=(()=>{
     paused=on;lastNow=0;acc=0;rateStart=0;stepsPeriod=0;rate=0;post();syncUi();readout(true);
   }
   function reset(){
+    autoReplayActive=false;autoReplayRecord=null;
     const desired=THREE.MathUtils.clamp(Math.round(Number($('labCount').value)||100),12,500);
     if(desired!==count){target=THREE.MathUtils.clamp(Math.round(target*Math.cbrt(desired/count)*20)/20,.3,10);$('labRadius').value=String(target);}
     count=desired;pending=false;engine=null;clearScan();selection=[];candidate=null;$('labSelection').textContent='No selection';paused=false;lastNow=0;acc=0;rate=0;rateStart=0;stepsPeriod=0;syncUi();
@@ -8238,7 +8432,7 @@ const compalphaLab=(()=>{
       $('labStats').textContent='Scattering '+count+' Cα…';worker.postMessage({type:'init',id:serial,count,target,pressure,attraction,repulsion,repulsionRange,speed,paused:!active});
     }else localInit();
   }
-  function scan(){if(!engine)return;if(worker){pending=true;setPaused(true);$('labScanStatus').textContent='Analyzing frozen snapshot…';}else{setPaused(true);performScan();}}
+  function scan(){if(!engine||autoReplayActive)return;if(worker){pending=true;setPaused(true);$('labScanStatus').textContent='Analyzing frozen snapshot…';}else{setPaused(true);performScan();}}
   function performScan(){
     if(!engine)return;scanResult=scanCompalphaLab(engine.p,engine.a,engine.n,cutoff);const r=scanResult,sel=$('labCandidate');
     sel.replaceChildren(new Option('Select a candidate',''));r.candidates.forEach((c,i)=>sel.add(new Option(c.kind+' · '+(i+1)+(c.centerIndex>=0?' (occupied center)':''),String(i))));sel.disabled=!r.candidates.length;
@@ -8253,7 +8447,7 @@ const compalphaLab=(()=>{
     if(!engine&&!initializing)reset();else if(engine){build();draw();syncUi();fit();readout(true);}post();lastNow=0;acc=0;stepsPeriod=0;rateStart=0;
   }
   function leave(){
-    if(!active)return;active=false;root.visible=false;lastNow=0;acc=0;post();document.body.classList.remove('compalpha-lab-active');if(!saved)return;
+    if(!active)return;if(autoWorker&&autoRunning)autoWorker.postMessage({type:'pause'});active=false;root.visible=false;lastNow=0;acc=0;post();document.body.classList.remove('compalpha-lab-active');if(!saved)return;
     universeGroup.visible=saved.universe;camera.position.copy(saved.position);controls.target.copy(saved.target);camera.zoom=saved.zoom;controls.minDistance=saved.min;controls.maxDistance=saved.max;controls.autoRotate=saved.auto;controls.enabled=saved.enabled;
     if(saved.view)camera.setViewOffset(saved.view.fullWidth,saved.view.fullHeight,saved.view.offsetX,saved.view.offsetY,saved.view.width,saved.view.height);else camera.clearViewOffset();camera.updateProjectionMatrix();camera.lookAt(controls.target);controls.update();saved=null;
   }
@@ -8261,6 +8455,65 @@ const compalphaLab=(()=>{
     if(!active||!engine)return;if(!points){build();draw();}
     if(!paused&&!worker){if(lastNow)acc=Math.min(.08,acc+Math.max(0,Math.min(.10,(now-lastNow)/1000))*speed);let steps=0,start=performance.now();while(acc>=engine.dt&&steps<8&&(steps===0||performance.now()-start<8)){engine.step();acc-=engine.dt;steps++;stepsPeriod++;}if(steps)draw();}lastNow=now;readout();
   }
+  function updateAutoDetail(){
+    const r=autoResults.find(x=>String(x.id)===autoSelected),detail=$('labAutoDetail');
+    $('labAutoShow').disabled=$('labAutoReplay').disabled=!r;
+    if(!r){detail.textContent='Search first to obtain reproducible results.';return;}
+    const p=r.recipe,b=r.best;
+    detail.textContent='Seed '+p.seed+' · snapshot '+(b.step/100).toFixed(0)+' s\n'+
+      'Attractive '+p.A+'% · Repulsive '+p.R+'%\nRange '+p.L.toFixed(2)+' DM · Pressure '+p.P+'%\nTarget '+p.radius.toFixed(2)+' DM'+(p.staged?' · 8 s repulsion first':'')+
+      '\nGeometry error '+(b.error*100).toFixed(2)+'% · Radius '+b.radius.toFixed(3)+' DM\nEdges '+b.edges+'/24 · Four-neighbor vertices '+b.neighbors+'/12\nFace triads '+b.triads+'/4 · Same circulation '+b.coherentTriads+'/4\n'+
+      '120 s confined shell: '+(r.confinedStable?'Yes':'No')+' · Full: '+(r.confinedFull?'Yes':'No')+'\nPressure-free shell: '+(r.releaseStable?'Yes':'No')+' · Full: '+(r.releaseFull?'Yes':'No');
+  }
+  function updateAuto(m){
+    autoRunning=m.running;autoResults=m.results;const sel=$('labAutoCandidate');
+    if(!autoResults.some(x=>String(x.id)===autoSelected))autoSelected=autoResults.length?String(autoResults[0].id):'';
+    const signature=autoResults.map(r=>r.id).join(',');
+    const options=autoResults.map((r,i)=>new Option((i+1)+'. '+(r.releaseFull?'Full · released':r.confinedFull?'Full · confined':r.confinedStable?'Confined shell':r.best.match?'Cuboctahedral':'Near geometry')+' · '+(r.best.error*100).toFixed(2)+'% · '+r.best.triads+'/4 AT',String(r.id)));
+    if(signature!==autoOptionSignature){sel.replaceChildren(...(options.length?options:[new Option('No results yet','')]));autoOptionSignature=signature;}sel.value=autoSelected;sel.disabled=!options.length;
+    $('labAutoRun').textContent=autoRunning?'Pause search':m.completed?'Resume search':'Start search';$('labAutoRun').classList.toggle('active',autoRunning);$('labAutoLimit').disabled=autoRunning;
+    $('labAutoStatus').textContent=(autoRunning?'Searching':m.reason||'Ready')+' · '+m.completed.toLocaleString('en-US')+' trials\nCuboctahedral: '+m.cubes+' · Confined: '+m.confined+'\nFull confined: '+m.full+' · Full released: '+m.released+'\n'+(m.running&&m.phase?'Current: '+m.phase+' · '+(m.step/100).toFixed(0)+' s\n':'')+
+      (m.elapsed>0?(m.completed*60/m.elapsed).toFixed(1)+' trials/min · '+Math.floor(m.elapsed)+' s elapsed':'');
+    updateAutoDetail();
+    autoSaved={completed:m.completed,cubes:m.cubes,confined:m.confined,full:m.full,released:m.released,results:m.results,elapsed:m.elapsed};
+    try{localStorage.setItem(autoStorageKey,JSON.stringify(autoSaved));}catch(e){}
+  }
+  function ensureAutoWorker(){
+    if(autoWorker)return true;let url;
+    try{
+      const source='const IC_DIAMETERS='+JSON.stringify(IC_DIAMETERS)+';\n'+[createCompalphaLabEngine,meronicSeededRandom,assessMetalphaSearch].map(f=>f.toString()).join(';\n')+';\n('+metalphaSearchWorkerMain.toString()+')();';
+      url=URL.createObjectURL(new Blob([source],{type:'text/javascript'}));autoWorker=new Worker(url);URL.revokeObjectURL(url);url=null;
+      autoWorker.onmessage=e=>{updateAuto(e.data);if(!active&&autoRunning)autoWorker?.postMessage({type:'pause'});};
+      autoWorker.onerror=()=>{autoWorker?.terminate();autoWorker=null;autoRunning=false;$('labAutoLimit').disabled=false;$('labAutoRun').textContent='Resume search';$('labAutoRun').classList.remove('active');$('labAutoStatus').textContent='Automatic search worker failed. Restart to try again.';};
+      if(autoSaved&&autoSaved.completed>0)autoWorker.postMessage({type:'restore',data:autoSaved});
+      return true;
+    }catch(e){if(url)URL.revokeObjectURL(url);$('labAutoStatus').textContent='Automatic search requires browser Web Worker support.';return false;}
+  }
+  function replayAuto(fast){
+    const r=autoResults.find(x=>String(x.id)===autoSelected);if(!r)return;
+    if(!ensureWorker()){$('labAutoDetail').textContent='Replay unavailable: the physics worker could not start.';return;}
+    count=12;const p=r.recipe;pressure=p.P;target=p.radius;attraction=p.staged?0:p.A;repulsion=p.R;repulsionRange=p.L;
+    $('labCount').value='12';$('labPressure').value=String(pressure);$('labRadius').value=String(target);
+    engine=null;pending=false;clearScan(fast?'Reconstructing exact snapshot from seed…':'Replaying from the original random scatter…');selection=[];candidate=null;$('labSelection').textContent='No selection';
+    paused=false;autoReplayActive=true;autoReplayRecord=r;initializing=true;serial++;build();points.count=0;axes.geometry.setDrawRange(0,0);edges.geometry.setDrawRange(0,0);boundary.visible=false;overview.forEach(o=>o.visible=false);detail.forEach(o=>o.visible=false);syncUi();
+    $('labStats').textContent=fast?'Reconstructing 12 Cα…':'Replaying 12 Cα…';
+    worker.postMessage({type:'replay',id:serial,result:r,fast,speed,paused:!active});
+  }
+  $('labAutoRun').onclick=()=>{
+    if(!ensureAutoWorker())return;
+    if(autoRunning){autoWorker.postMessage({type:'pause'});return;}
+    if(!autoReplayActive)setPaused(true);
+    autoWorker.postMessage({type:'start',limit:Number($('labAutoLimit').value)});
+  };
+  $('labAutoReset').onclick=()=>{autoSelected='';if(autoWorker)autoWorker.postMessage({type:'reset'});else updateAuto({running:false,completed:0,cubes:0,confined:0,full:0,released:0,results:[],elapsed:0});};
+  $('labAutoCandidate').onchange=e=>{autoSelected=e.target.value;updateAutoDetail();};
+  $('labAutoShow').onclick=()=>replayAuto(true);$('labAutoReplay').onclick=()=>replayAuto(false);
+  try{
+    const saved=JSON.parse(localStorage.getItem(autoStorageKey)||'null');
+    if(saved&&Number.isSafeInteger(saved.completed)&&saved.completed>=0&&Array.isArray(saved.results)&&saved.results.every(r=>r.recipe&&r.best&&Number.isFinite(r.best.coherentTriads))){
+      autoSaved=saved;updateAuto({...saved,running:false,reason:'Saved search restored'});
+    }
+  }catch(e){}
   $('labCount').oninput=()=>syncUi();$('labScatter').onclick=reset;$('labRun').onclick=()=>setPaused(!paused);$('labFit').onclick=()=>fit();$('labScan').onclick=scan;
   $('labSpeed').oninput=e=>{speed=Number(e.target.value);post();syncUi();};$('labPressure').oninput=e=>{pressure=Number(e.target.value);physicsControl();syncUi();draw();readout(true);};$('labRadius').oninput=e=>{target=Number(e.target.value);physicsControl();syncUi();draw();readout(true);};
   function changeIG(a,r,range){attraction=a;repulsion=r;repulsionRange=range;physicsControl();syncUi();readout(true);}
