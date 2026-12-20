@@ -1056,6 +1056,7 @@ body.pair-mode.magnet-gravity-active #panel:not(.minimized) { top:16px!important
           <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" id="maBonds" class="check" checked>Interaction links</label>
           <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" id="maFaces" class="check" checked>Triangular faces</label>
           <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" id="maLabels" class="check">Cα Labels</label>
+          <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" id="maFaceAligned" class="check" checked>Face-aligned meridians (guided)</label>
         </div>
         <div class="sec-title mt-4">Circles of Interactions</div>
         <div class="compact-checks">
@@ -3730,13 +3731,23 @@ function makeAlphaLabel(text) {
   return spr;
 }
 
-function getMeridianGeometry(meridianCount, layerIndex, layerDef) {
-  const key = `${meridianCount}:${meridianResolution}:${layerIndex}:${layerDef.r}`;
+// Six meridian planes, each with two opposed circles. Two planes coincide
+// with the triangular faces incident to a cuboctahedral vertex. Split the
+// acute arc in two and the remaining half-turn in four equal intervals.
+const FACE_ALIGNED_MERIDIAN_ANGLES = (() => {
+  const gap = Math.acos(1 / 3);
+  const longStep = (Math.PI - gap) / 4;
+  const half = [0, gap / 2, gap, gap + longStep, gap + 2 * longStep, gap + 3 * longStep];
+  return half.concat(half.map(angle => angle + Math.PI));
+})();
+function getMeridianGeometry(meridianCount, layerIndex, layerDef, faceAligned = false) {
+  const aligned = faceAligned && meridianCount === 12;
+  const key = `${meridianCount}:${meridianResolution}:${layerIndex}:${layerDef.r}${aligned ? ':face-aligned' : ''}`;
   if (meridianGeometryCache.has(key)) return meridianGeometryCache.get(key);
 
   const positions = [];
   for (let m = 0; m < meridianCount; m++) {
-    const u = (m / meridianCount) * Math.PI * 2;
+    const u = aligned ? FACE_ALIGNED_MERIDIAN_ANGLES[m] : (m / meridianCount) * Math.PI * 2;
     let previous = null;
     for (let k = 0; k <= meridianResolution; k++) {
       const v = (k / meridianResolution) * Math.PI * 2;
@@ -4121,6 +4132,11 @@ function releaseRecordingWideCIMeshes() {
     if (wideLine.geometry) geometries.add(wideLine.geometry);
     if (wideLine.material) materials.add(wideLine.material);
     delete sourceLine.userData.recordingWideLine;
+  });
+  // A guided alignment toggle can leave an alternate ribbon in the cache.
+  meridianGeometryCache.forEach(source => {
+    const cached = recordingWideGeometryCache.get(source);
+    if (cached) geometries.add(cached);
   });
   geometries.forEach(geometry => geometry.dispose());
   materials.forEach(material => material.dispose());
@@ -5997,6 +6013,14 @@ function disposeUniverseResources() {
     });
   }));
 
+  // Include cached uniform/aligned variants that may not currently be attached.
+  meridianGeometryCache.forEach(source => {
+    geometries.add(source);
+    const energy = energyCIGeometryCache.get(source);
+    const recording = recordingWideGeometryCache.get(source);
+    if (energy) geometries.add(energy);
+    if (recording) geometries.add(recording);
+  });
   textures.forEach(texture => texture.dispose());
   materials.forEach(material => material.dispose());
   geometries.forEach(geometry => geometry.dispose());
@@ -7413,6 +7437,18 @@ const metalphaAssembly = (() => {
       finalAxes[vertexOrder.indexOf(index)] = new THREE.Vector3().crossVectors(normal,radial).normalize();
     });
   });
+  // Use each actual face centroid and the existing final Ea orientation.
+  // The shorter arc between the two local meridian planes is acos(1/3).
+  const finalFacePhases = vertexOrder.map((vertex, seq) => {
+    const inverse = new THREE.Quaternion().setFromUnitVectors(zAxis, finalAxes[seq]).invert();
+    const planes = cuboFaces.slice(0, 8).filter(face => face.indices.includes(vertex)).map(face => {
+      const center = face.indices.reduce((sum, index) => sum.add(basePositions[index]), new THREE.Vector3()).divideScalar(3);
+      const local = center.sub(basePositions[vertex]).applyQuaternion(inverse);
+      return THREE.MathUtils.euclideanModulo(Math.atan2(local.y, local.x), Math.PI);
+    }).sort((a, b) => a - b);
+    // Choose the beginning of the acute arc, allowing for wrap at 180°.
+    return planes[1] - planes[0] <= Math.PI / 2 ? planes[0] : planes[1];
+  });
   let active=false, saved=null, items=[], links=null, repulsion=null, triangles=null, pressureBoundary=null;
   let count=1, triadMode=false, mode='guided', paused=false, playing=false, nextAt=0;
   let transition=null, particles=[], freeTime=0, freeStats=null, lastNow=0, accumulator=0, lastReadout=0;
@@ -7469,6 +7505,7 @@ const metalphaAssembly = (() => {
     if(items.length) return;
     for(let seq=0;seq<12;seq++){
       const comp=buildCompalpha(seq,12,0,true);
+      comp.userData.faceAligned = false;
       comp.visible=false;
       root.add(comp);items.push(comp);
     }
@@ -7488,7 +7525,30 @@ const metalphaAssembly = (() => {
   function invalidate(){
     root.clear();items=[];links=null;repulsion=null;triangles=null;pressureBoundary=null;transition=null;
   }
+  function syncMeridianAlignment(){
+    // Completed triads have their canonical Ea directions. Incomplete triads
+    // and free relaxation retain the original uniformly spaced meridians.
+    const alignedCount = mode === 'guided' && $('maFaceAligned').checked ? Math.floor(count / 3) * 3 : 0;
+    items.forEach((comp, seq) => {
+      const aligned = seq < alignedCount;
+      if (comp.userData.faceAligned === aligned) return;
+      comp.userData.faceAligned = aligned;
+      comp.userData.layerGroups.forEach((group, layerIndex) => {
+        const line = group.getObjectByName('ciMeridians');
+        const geometry = getMeridianGeometry(12, layerIndex, LAYER_DEFS[layerIndex], aligned);
+        line.geometry = geometry;
+        line.userData.energyLine.geometry = getEnergyCIGeometry(geometry);
+        if (line.userData.recordingWideLine) {
+          line.userData.recordingWideLine.geometry = getRecordingWideGeometry(geometry);
+        }
+        // Rotate only the CI layers around the local Ea; do not move or
+        // reorient the Ca, Alpha Point, Alpha Axis or physics state.
+        group.rotation.z = aligned ? finalFacePhases[seq] : 0;
+      });
+    });
+  }
   function syncVisible(){
+    syncMeridianAlignment();
     const toggles=[...document.querySelectorAll('.ma-ci-toggle')];
     items.forEach((comp,i)=>{
       comp.visible=i<count;
@@ -7555,6 +7615,7 @@ const metalphaAssembly = (() => {
     $('maStage').textContent=stageDescription();
     $('maFreeControls').hidden=mode!=='free';
     $('maGuidedNote').hidden=mode!=='guided';
+    $('maFaceAligned').disabled=mode!=='guided';
     $('maPause').textContent=paused?'Resume':'Pause';
     $('maPause').setAttribute('aria-pressed',String(paused));
     $('maPause').classList.toggle('active',paused);
@@ -7819,7 +7880,10 @@ const metalphaAssembly = (() => {
     for(const [object,attr,n] of [[links,mc,m],[repulsion,imc,w],[triangles,face,f]]){
       attr.needsUpdate=true;object.geometry.setDrawRange(0,n);
     }
-    const label=mode==='guided'?complete+' complete Alpha Triad'+(complete===1?'':'s')+' · '+m/2+' MC links':m/2+' favorable IG links · '+w/2+' repulsive/near-IMC links · '+f/3+' geometric triangles';
+    let label=mode==='guided'?complete+' complete Alpha Triad'+(complete===1?'':'s')+' · '+m/2+' MC links':m/2+' favorable IG links · '+w/2+' repulsive/near-IMC links · '+f/3+' geometric triangles';
+    if (mode==='guided' && count===12 && !transition && f/3===8 && $('maFaceAligned').checked) {
+      label += ' · 24 face-aligned IMC';
+    }
     const status=$('maGeometryStatus');if(status.textContent!==label)status.textContent=label;
   }
   function readout(force=false){
@@ -7940,6 +8004,7 @@ const metalphaAssembly = (() => {
   };
   $('maPressureBoundary').onchange=()=>{updatePressureBoundary();if(pressureBoundary?.visible)fit(true);};
   ['maAxes','maBonds','maFaces','maLabels'].forEach(id=>$(id).onchange=()=>syncVisible());
+  $('maFaceAligned').onchange=()=>{syncMeridianAlignment();updateLinks();};
   document.querySelectorAll('.ma-ci-toggle').forEach(cb=>cb.onchange=()=>{syncVisible();fit();});
   $('maFit').onclick=()=>fit();
   syncUi();
