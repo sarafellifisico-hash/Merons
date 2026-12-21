@@ -250,6 +250,10 @@ Check your Browserslist config to be sure that your targets are set up correctly
     border-bottom:1px solid rgba(255,255,255,.08);
     background:rgba(5,12,22,.58);
   }
+  .global-ci-width {flex:0 0 auto;padding:7px 12px 3px;border-bottom:1px solid rgba(255,255,255,.065);background:rgba(5,12,22,.45)}
+  .global-ci-width label {display:flex;align-items:center;justify-content:space-between;gap:8px;color:#c2cee4;font-size:11px;font-weight:650}
+  .global-ci-width output {color:#e5edff;font-variant-numeric:tabular-nums}
+  .global-ci-width input[type=range] {display:block;margin:1px 0 0}
   .builder-mode-button {
     display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;
     min-width:0;
@@ -472,6 +476,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
 }
 #panel.minimized .panel-header,
 #panel.minimized .builder-mode-switch,
+#panel.minimized .global-ci-width,
 #panel.minimized .panel-tabs,
 #panel.minimized .panel-inner { display:none; }
 
@@ -935,6 +940,10 @@ body.pair-mode.magnet-gravity-active #panel:not(.minimized) { top:16px!important
   <div class="builder-mode-switch" role="group" aria-label="Meronic Builder mode">
     <button type="button" class="builder-mode-button active" data-builder-mode="build" aria-label="Meronic Builder" aria-pressed="true"><span>Meronic</span><span>Builder</span></button>
     <button type="button" class="builder-mode-button" data-builder-mode="magnet-gravity" aria-label="Magnetism Gravity" aria-pressed="false"><span>Magnetism</span><span>Gravity</span></button>
+  </div>
+  <div class="global-ci-width">
+    <label for="globalCIWidth">CI line thickness <output id="globalCIWidthValue" for="globalCIWidth" class="mono">0.80×</output></label>
+    <input type="range" id="globalCIWidth" min="0.8" max="1.4" step="0.05" value="0.8" autocomplete="off" aria-valuetext="0.80 times" title="Adjust CI line widths without changing their geometric diameters">
   </div>
   <nav class="panel-tabs" role="tablist" aria-label="Control categories">
     <button class="panel-tab active" type="button" role="tab" aria-selected="true" aria-controls="panel-build" data-panel-tab="build">Build</button>
@@ -2542,6 +2551,7 @@ function renderCinematicOverlay(targetRenderer, width, height) {
 }
 
 function renderSceneWithCinematicOverlay(targetRenderer, viewCamera, width, height) {
+  syncAuxCIWidths(targetRenderer, viewCamera);
   targetRenderer.render(scene, viewCamera);
   renderCinematicOverlay(targetRenderer, width, height);
 }
@@ -2889,9 +2899,9 @@ function renderRecordingFrame(now = performance.now(), force = false) {
       sourceOpacity * profile.ciOpacityBoost[layerIndex]
     );
     uniforms.resolution.value.set(profile.width, profile.height);
-    uniforms.lineWidth.value = sourceLine.userData.lightFilament
+    uniforms.lineWidth.value = globalCIWidthUniform.value * (sourceLine.userData.lightFilament
       ? FILAMENT_CI_LINE_WIDTH * CI_WIDTH_SCALE[layerIndex] * Math.min(profile.width, profile.height) / 1080
-      : profile.ciLineWidth * CI_WIDTH_SCALE[layerIndex];
+      : profile.ciLineWidth * CI_WIDTH_SCALE[layerIndex]);
     uniforms.nearPlane.value = recordingCamera.near;
     wideLine.visible = energyLine ? energyLine.visible : sourceLine.visible;
     sourceLine.visible = false;
@@ -2930,7 +2940,7 @@ magnetGravity.root.visible=false;
 scene.add(magnetGravity.root);
 
 function magnetGravityMeridianGeometry() {
-  const vertices=[], fades=[];
+  const vertices=[], fades=[], scales=[];
   for (let layer=1;layer<=12;layer++) {
     // A horn torus like the Builder's original CI: its outer diameter is 4R.
     // Start at D1 and double the spacing: D1, D3, ... D23 cm.
@@ -2942,14 +2952,18 @@ function magnetGravityMeridianGeometry() {
         const v=step*Math.PI/12, radial=radius*(1+Math.cos(v));
         vertices.push(radial*c,radius*Math.sin(v),radial*s);
         fades.push(fade);
+        scales.push(THREE.MathUtils.lerp(CI_WIDTH_SCALE[0],CI_WIDTH_SCALE[5],(layer-1)/11));
       }
     }
   }
   const geometry=new THREE.BufferGeometry();
   geometry.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));
-  geometry.setAttribute('ciFade',new THREE.Float32BufferAttribute(fades,1));
-  geometry.computeBoundingSphere();
-  return geometry;
+  const ribbon=getEnergyCIGeometry(geometry);
+  const count=ribbon.instanceCount;
+  ribbon.setAttribute('ciFade',new THREE.InstancedBufferAttribute(Float32Array.from({length:count},(_,i)=>fades[i*2]),1));
+  ribbon.setAttribute('ciScale',new THREE.InstancedBufferAttribute(Float32Array.from({length:count},(_,i)=>scales[i*2]),1));
+  geometry.dispose();
+  return ribbon;
 }
 
 function magnetGravityLabel(letter,color) {
@@ -2978,25 +2992,7 @@ function buildMagnetGravity() {
   magnetGravity.built=true;
   const ciGeometry=magnetGravityMeridianGeometry();
   // One shared material keeps all 12 layer alpha values independent of the slider.
-  magnetGravity.ciMaterial=new THREE.ShaderMaterial({
-    uniforms:{globalOpacity:{value:magnetGravity.ciOpacity}},
-    vertexShader:`
-      attribute float ciFade;
-      varying float vCiFade;
-      void main() {
-        vCiFade=ciFade;
-        gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);
-      }
-    `,
-    fragmentShader:`
-      uniform float globalOpacity;
-      varying float vCiFade;
-      void main() {
-        gl_FragColor=vec4(1.0,1.0,1.0,globalOpacity*vCiFade);
-      }
-    `,
-    transparent:true,depthWrite:false,depthTest:false
-  });
+  magnetGravity.ciMaterial=makeAuxCIMaterial(0xffffff,magnetGravity.ciOpacity,1,'magnet');
   const axisGeometry=new THREE.BufferGeometry().setFromPoints([
     new THREE.Vector3(0,-1,0),new THREE.Vector3(0,0.94,0)
   ]);
@@ -3042,7 +3038,7 @@ function buildMagnetGravity() {
     const axes=[];
     for (let level=0;level<4;level++) for (let slot=0;slot<6;slot++) {
       const ca=new THREE.Group();
-      ca.add(new THREE.LineSegments(ciGeometry,magnetGravity.ciMaterial));
+      ca.add(makeAuxCIMesh(ciGeometry,magnetGravity.ciMaterial));
       const axisLine=new THREE.Line(axisGeometry,axisMaterial);
       axisLine.renderOrder=12;ca.add(axisLine);
       const tip=new THREE.Mesh(tipGeometry,tipMaterial);
@@ -3684,7 +3680,100 @@ const ENERGY_CI_LINE_WIDTH = 2.6; // largura original em px CSS
 const FILAMENT_CI_LINE_WIDTH = 28.0;
 // Screen-space width decreases monotonically from ExC to IMC. Preserve
 // the glow/core profile and avoid making the innermost circles subpixel.
-const CI_WIDTH_SCALE = [.32, .44, .62, .75, .88, 1.0];
+const CI_WIDTH_SCALE = Object.freeze([.32, .44, .62, .75, .88, 1.0]);
+// Shared visual multiplier; never changes geometric radii or distances.
+const CI_WIDTH_MIN=.8, CI_WIDTH_MAX=1.4;
+const globalCIWidthUniform={value:CI_WIDTH_MIN};
+const auxCIResolution={value:new THREE.Vector2(1,1)}, auxCIPixelRatio={value:1}, auxCINearPlane={value:.1};
+const globalCIWidthInput=document.getElementById('globalCIWidth'), globalCIWidthValue=document.getElementById('globalCIWidthValue');
+function setGlobalCIWidth(value){
+  globalCIWidthUniform.value=THREE.MathUtils.clamp(Number.isFinite(value)?value:CI_WIDTH_MIN,CI_WIDTH_MIN,CI_WIDTH_MAX);
+  globalCIWidthInput.value=String(globalCIWidthUniform.value);
+  const formatted=globalCIWidthUniform.value.toFixed(2);
+  globalCIWidthValue.textContent=formatted+'×';
+  globalCIWidthInput.setAttribute('aria-valuetext',formatted+' times');
+}
+globalCIWidthInput.addEventListener('input',()=>setGlobalCIWidth(Number(globalCIWidthInput.value)));
+setGlobalCIWidth(CI_WIDTH_MIN);
+function ciWidthScaleForDiameter(d){
+  if(!Number.isFinite(d)||d<=IC_DIAMETERS[0])return CI_WIDTH_SCALE[0];
+  for(let i=1;i<IC_DIAMETERS.length;i++)if(d<=IC_DIAMETERS[i]){
+    const t=Math.log(d/IC_DIAMETERS[i-1])/Math.log(IC_DIAMETERS[i]/IC_DIAMETERS[i-1]);
+    return THREE.MathUtils.lerp(CI_WIDTH_SCALE[i-1],CI_WIDTH_SCALE[i],t);
+  }
+  return CI_WIDTH_SCALE[5];
+}
+// Screen-space ribbons for auxiliary modes, rather than native fixed-width WebGL lines.
+function makeAuxCIMaterial(color,opacity,widthScale,mode='body'){
+  return new THREE.ShaderMaterial({
+    defines:mode==='lab'?{LAB_CI:1}:mode==='magnet'?{MAGNET_CI:1}:{},
+    uniforms:{
+      lineColor:{value:new THREE.Color(color).convertSRGBToLinear()},globalOpacity:{value:opacity},
+      layerWidthScale:{value:widthScale},baseWidth:{value:ENERGY_CI_LINE_WIDTH},
+      ciThickness:globalCIWidthUniform,resolution:auxCIResolution,pixelRatio:auxCIPixelRatio,nearPlane:auxCINearPlane
+    },
+    vertexShader:`
+      uniform vec2 resolution;
+      uniform float nearPlane,ciThickness,pixelRatio,baseWidth,layerWidthScale;
+      attribute vec3 instanceStart,instanceEnd;
+      #ifdef LAB_CI
+        attribute vec3 labOrigin,labAxis;
+      #endif
+      #ifdef MAGNET_CI
+        attribute float ciFade,ciScale;
+      #endif
+      varying float vAcross,vFade,vDiscard;
+      void main(){
+        vec3 a=instanceStart,b=instanceEnd;
+        #ifdef LAB_CI
+          vec3 z=normalize(labAxis);
+          vec3 x=normalize(cross(abs(z.z)<0.9?vec3(0.,0.,1.):vec3(0.,1.,0.),z));
+          vec3 y=cross(z,x);
+          mat3 basis=mat3(x,y,z);
+          a=labOrigin+basis*a; b=labOrigin+basis*b;
+        #endif
+        float width=baseWidth*layerWidthScale*ciThickness*pixelRatio;
+        vFade=1.0;
+        #ifdef MAGNET_CI
+          width*=ciScale; vFade=ciFade;
+        #endif
+        vec4 av=modelViewMatrix*vec4(a,1.),bv=modelViewMatrix*vec4(b,1.);
+        vDiscard=0.;
+        bool ab=av.z>-nearPlane,bb=bv.z>-nearPlane;
+        if(ab&&bb){vDiscard=1.;av=vec4(0.,0.,-nearPlane,1.);bv=av;}
+        else if(ab){av=mix(av,bv,clamp((-nearPlane-av.z)/(bv.z-av.z),0.,1.));}
+        else if(bb){bv=mix(bv,av,clamp((-nearPlane-bv.z)/(av.z-bv.z),0.,1.));}
+        vec4 ac=projectionMatrix*av,bc=projectionMatrix*bv;
+        vec2 an=ac.xy/ac.w,bn=bc.xy/bc.w;
+        vec2 delta=(bn-an)*resolution,direction=delta/max(length(delta),0.0001);
+        vec2 normal=vec2(-direction.y,direction.x);
+        bool useEnd=position.y>0.5;
+        vec4 clip=useEnd?bc:ac;vec2 ndc=useEnd?bn:an;
+        ndc+=(normal*position.x+direction*(useEnd?.25:-.25))*width/resolution;
+        clip.xy=ndc*clip.w;vAcross=position.x;gl_Position=clip;
+      }`,
+    fragmentShader:`
+      uniform vec3 lineColor;uniform float globalOpacity;
+      varying float vAcross,vFade,vDiscard;
+      void main(){
+        if(vDiscard>0.5)discard;
+        float coverage=1.-smoothstep(.35,1.,abs(vAcross));
+        gl_FragColor=vec4(lineColor,globalOpacity*vFade*coverage);
+        #include <tonemapping_fragment>
+        #include <encodings_fragment>
+      }`,
+    transparent:true,depthWrite:false,depthTest:mode!=='magnet'
+  });
+}
+function makeAuxCIMesh(geometry,material){
+  const mesh=new THREE.Mesh(geometry,material);mesh.frustumCulled=false;mesh.raycast=()=>{};return mesh;
+}
+function syncAuxCIWidths(targetRenderer,viewCamera){
+  targetRenderer.getDrawingBufferSize(auxCIResolution.value);
+  auxCIResolution.value.x=Math.max(1,auxCIResolution.value.x);
+  auxCIResolution.value.y=Math.max(1,auxCIResolution.value.y);
+  auxCIPixelRatio.value=targetRenderer.getPixelRatio();auxCINearPlane.value=viewCamera.near;
+}
 function useMetalphaLightFilament(meronIndex, meridianCount) {
   return meronIndex === 0 && currentMeronCount === 1 && !pairMode && meridianCount === 12;
 }
@@ -3813,7 +3902,7 @@ function getRecordingWideMaterial(layerIndex, lightFilament = false) {
       lineColor: { value: new THREE.Color(LAYER_DEFS[layerIndex].cor).convertSRGBToLinear() },
       lineOpacity: { value: LAYER_DEFS[layerIndex].opacidade },
       resolution: { value: new THREE.Vector2(1920, 1080) },
-      lineWidth: { value: (lightFilament ? FILAMENT_CI_LINE_WIDTH : 2) * CI_WIDTH_SCALE[layerIndex] },
+      lineWidth: { value: (lightFilament ? FILAMENT_CI_LINE_WIDTH : 2) * CI_WIDTH_SCALE[layerIndex] * globalCIWidthUniform.value },
       filamentProfile: { value: lightFilament ? 1.0 : 0.0 },
       nearPlane: { value: 0.1 }
     },
@@ -3963,7 +4052,7 @@ function getEnergyCIMaterial(layerIndex, lightFilament = false) {
       lineColor: { value: new THREE.Color(LAYER_DEFS[layerIndex].cor).convertSRGBToLinear() },
       lineOpacity: { value: LAYER_DEFS[layerIndex].opacidade },
       resolution: { value: new THREE.Vector2(1920, 1080) },
-      lineWidth: { value: (lightFilament ? FILAMENT_CI_LINE_WIDTH : ENERGY_CI_LINE_WIDTH) * CI_WIDTH_SCALE[layerIndex] },
+      lineWidth: { value: (lightFilament ? FILAMENT_CI_LINE_WIDTH : ENERGY_CI_LINE_WIDTH) * CI_WIDTH_SCALE[layerIndex] * globalCIWidthUniform.value },
       filamentProfile: { value: lightFilament ? 1.0 : 0.0 },
       nearPlane: { value: 0.1 }
     },
@@ -4090,7 +4179,7 @@ function syncEnergyCILines() {
     const uniforms = material.uniforms;
     uniforms.resolution.value.set(Math.max(1, size.x), Math.max(1, size.y));
     uniforms.lineWidth.value = (uniforms.filamentProfile.value > 0.5
-      ? FILAMENT_CI_LINE_WIDTH : ENERGY_CI_LINE_WIDTH) * CI_WIDTH_SCALE[layerIndex] * pixelRatio;
+      ? FILAMENT_CI_LINE_WIDTH : ENERGY_CI_LINE_WIDTH) * CI_WIDTH_SCALE[layerIndex] * pixelRatio * globalCIWidthUniform.value;
     const srcMat = layerMaterials && layerMaterials[layerIndex];
     if (srcMat) {
       uniforms.lineColor.value.copy(srcMat.color).convertSRGBToLinear();
@@ -4283,10 +4372,11 @@ function createRIAnimatedCircle({ center, normal, radius, lineColor, beadColor, 
     const angle = (i / refSegments) * Math.PI * 2;
     refPoints.push(new THREE.Vector3(Math.cos(angle) * radius, Math.sin(angle) * radius, 0));
   }
-  const refLine = new THREE.LineLoop(
-    new THREE.BufferGeometry().setFromPoints(refPoints),
-    new THREE.LineBasicMaterial({ color: vividLineColor, transparent: true, opacity: 0.30 })
-  );
+  const refSegmentsPoints=[];
+  for(let i=0;i<refPoints.length;i++)refSegmentsPoints.push(refPoints[i],refPoints[(i+1)%refPoints.length]);
+  const refSource=new THREE.BufferGeometry().setFromPoints(refSegmentsPoints);
+  const refLine=makeAuxCIMesh(getEnergyCIGeometry(refSource),makeAuxCIMaterial(vividLineColor,.30,CI_WIDTH_SCALE[isMC?1:0]));
+  refSource.dispose();
   circle.add(refLine);
 
   const dashCount = isMC ? riDashCountMC : riDashCountIMC;
@@ -4295,6 +4385,7 @@ function createRIAnimatedCircle({ center, normal, radius, lineColor, beadColor, 
   // Espessura base - ajuste dinâmico é feito em updateCommonRICircles para Mod/Exd
   const tubeRadius = Math.max(radius * riTubeThicknessFactor, 0.003255); // 30% thinner than the prior RI line
   
+  const dashTubeRadiusUniform={value:tubeRadius};
   const dashGroup = new THREE.Group();
   dashGroup.name = name + '-dashes';
   
@@ -4306,6 +4397,13 @@ function createRIAnimatedCircle({ center, normal, radius, lineColor, beadColor, 
       transparent: false,
       opacity: 1.0
     });
+    // Move only the tube cross-section along the original surface normal.
+    // Its center curve, dash lengths, orientation and rotation are unchanged.
+    dashMat.onBeforeCompile=shader=>{
+      shader.uniforms.ciThickness=globalCIWidthUniform;
+      shader.uniforms.ciTubeRadius=dashTubeRadiusUniform;
+      shader.vertexShader='uniform float ciThickness, ciTubeRadius;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n transformed += normal * ciTubeRadius * (ciThickness - 1.0);');
+    };
     const dashMesh = new THREE.Mesh(torusGeo, dashMat);
     dashMesh.rotation.z = startAngle;
     dashMesh.position.z = 0.002;
@@ -4322,6 +4420,7 @@ function createRIAnimatedCircle({ center, normal, radius, lineColor, beadColor, 
     dashArc,
     lastThicknessMultiplier: isMC ? 1.0 : 1.0,
     currentTubeRadius: tubeRadius,
+    dashTubeRadiusUniform,
     direction,
     phase: Math.random() * Math.PI * 2,
     dashGroup,
@@ -4374,7 +4473,7 @@ function updateRIDistancePresentation() {
       const hsl={};color.getHSL(hsl);
       if(hsl.s>.01)color.setHSL(hsl.h,1,Math.max(.5,hsl.l));
     }
-    if(ri.refMaterial){ri.refMaterial.color.copy(color);ri.refMaterial.opacity=forceATPresentation?.48:.30;}
+    if(ri.refMaterial){ri.refMaterial.uniforms.lineColor.value.copy(color).convertSRGBToLinear();ri.refMaterial.uniforms.globalOpacity.value=forceATPresentation?.48:.30;}
     ri.dashMaterials?.forEach(material => material.color.copy(color));
   });
 }
@@ -4485,6 +4584,7 @@ function updateCommonRICircles(metalphaGroup) {
         });
         circle.userData.ri.lastThicknessMultiplier = desiredMultiplier;
         circle.userData.ri.currentTubeRadius = newTubeRadius;
+        circle.userData.ri.dashTubeRadiusUniform.value = newTubeRadius;
       }
     }
 
@@ -7228,6 +7328,7 @@ const bodyEditor = (() => {
   const button=document.createElement('button');button.type='button';button.className='builder-mode-button';button.dataset.builderMode='body-editor';button.setAttribute('aria-pressed','false');button.innerHTML='<span>Body</span><span>Editor</span>';button.addEventListener('click',()=>enter());document.querySelector('.builder-mode-switch').appendChild(button);
   const blueMaterial=new THREE.LineBasicMaterial({color:0x123b80,transparent:true,opacity:.80,blending:THREE.NormalBlending,depthWrite:false,depthTest:true});
   const excMaterial=new THREE.LineBasicMaterial({color:0xff3030,transparent:true,opacity:.08,blending:THREE.NormalBlending,depthWrite:false,depthTest:true});
+  const blueCIMaterial=makeAuxCIMaterial(0x123b80,blueMaterial.opacity,CI_WIDTH_SCALE[1]);
   // Body Editor: cor do ExC em função do seu diâmetro atual, seguindo a
   // regra de cores dos CI do Builder (LAYER_DEFS / IC_DIAMETERS).
   // Paradas: MC azul (D 1) -> IMoC verde (D 12) -> MoC amarelo (D 24)
@@ -7258,11 +7359,12 @@ const bodyEditor = (() => {
   const previousResolution=meridianResolution;
   meridianResolution=48;
   const unitCI=getMeridianGeometry(18,1,{r:1});
+  const unitCIRibbon=getEnergyCIGeometry(unitCI);
   meridianResolution=previousResolution;
 
   const faceBlueMaterial=new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.12,side:THREE.DoubleSide,blending:THREE.NormalBlending,depthWrite:false});
   const cuboMaterial=new THREE.LineBasicMaterial({color:0xffffff,transparent:true,opacity:.65,blending:THREE.NormalBlending,depthWrite:false});
-  const mats=[blueMaterial,excMaterial,pointMaterial,faceBlueMaterial,cuboMaterial];
+  const mats=[blueMaterial,blueCIMaterial,excMaterial,pointMaterial,faceBlueMaterial,cuboMaterial];
   // Grid stays fixed in world XZ, with one small square per Md.
   const grid=new THREE.GridHelper(200,200,0x5a91bc,0x233c55);grid.name='BodyEditor_Grid_XZ_1Md';grid.material.transparent=true;grid.material.opacity=.5;root.add(grid);
   const axes=new THREE.AxesHelper(8);root.add(axes);
@@ -7293,14 +7395,14 @@ const bodyEditor = (() => {
     vertices.forEach((p,i)=>{const ca=new THREE.Group();ca.position.copy(p);ca.quaternion.copy(quats[i]);g.add(ca);g.userData.pas.push(ca);ca.userData.excTargets=new Map();
       const resources=getSharedCompalphaResources();const pa=new THREE.Mesh(resources.sphereGeometry,pointMaterial);pa.scale.setScalar(.3);ca.add(pa);
       const axis=new THREE.Line(resources.axisGeometry,blueMaterial);axis.scale.setScalar(.25);ca.add(axis);
-      const ci=new THREE.LineSegments(unitCI,blueMaterial);ci.scale.setScalar(IC_GEOMETRY_RADII[1]);ci.name='Metalpha_MC';ca.add(ci);g.userData.cis.push(ci);
+      const ci=makeAuxCIMesh(unitCIRibbon,blueCIMaterial);ci.scale.setScalar(IC_GEOMETRY_RADII[1]);ci.name='Metalpha_MC';ca.add(ci);g.userData.cis.push(ci);
     });
     const faces=new THREE.Mesh(cuboFaceGeometry,faceBlueMaterial);faces.name='Metalpha_CuboctahedronFaces';g.add(faces);
     const cubo=new THREE.LineSegments(cuboGeometry,cuboMaterial);cubo.name='Metalpha_Cuboctahedron';g.add(cubo);
     return g;
   }
 
-  function clearOwned(group){const geometries=new Set(),materials=new Set();group.traverse(o=>{if(o.geometry && o.geometry!==unitCI && o.geometry!==cuboGeometry && o.geometry!==cuboFaceGeometry && !Array.from(meridianGeometryCache.values()).includes(o.geometry) && !Object.values(getSharedCompalphaResources()).includes(o.geometry))geometries.add(o.geometry);if(o.material&&!mats.includes(o.material)&&!Object.values(getSharedCompalphaResources()).includes(o.material))materials.add(o.material);});geometries.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());group.clear();}
+  function clearOwned(group){const geometries=new Set(),materials=new Set();group.traverse(o=>{if(o.geometry && o.geometry!==unitCI && o.geometry!==unitCIRibbon && o.geometry!==cuboGeometry && o.geometry!==cuboFaceGeometry && !Array.from(meridianGeometryCache.values()).includes(o.geometry) && !Object.values(getSharedCompalphaResources()).includes(o.geometry))geometries.add(o.geometry);if(o.material&&!mats.includes(o.material)&&!Object.values(getSharedCompalphaResources()).includes(o.material))materials.add(o.material);});geometries.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());group.clear();}
   function inside(b,p){const [w,h,z]=b.dims;if(b.shape==='sphere')return p.length()<=w/2-1.75;if(b.shape==='cone'){const radius=(w/2)*(h/2-p.y)/h;return Math.hypot(p.x,p.z)+1.75<=radius&&Math.abs(p.y)<=h/2-1.75;}return Math.abs(p.x)<=w/2-1.75&&Math.abs(p.y)<=h/2-1.75&&Math.abs(p.z)<=z/2-1.75;}
   function distribute(b){
     const [w,h,z]=b.dims;
@@ -7350,8 +7452,8 @@ const bodyEditor = (() => {
         if(!line){
           // Cada ExC tem seu próprio material: a cor depende do seu próprio
           // diâmetro. O excMaterial segue como mestre (opacidade do slider).
-          const mat=excMaterial.clone();mat.opacity=excMaterial.opacity;
-          line=new THREE.LineSegments(unitCI,mat);line.name='ExC_to_'+other.uuid;ca.add(line);targets.set(other.uuid,line);
+          const mat=makeAuxCIMaterial(0xff3030,excMaterial.opacity,CI_WIDTH_SCALE[5]);
+          line=makeAuxCIMesh(unitCIRibbon,mat);line.name='ExC_to_'+other.uuid;ca.add(line);targets.set(other.uuid,line);
         }
         const target=ca.worldToLocal(other.getWorldPosition(new THREE.Vector3()));
         const rho=Math.hypot(target.x,target.y),distance=target.length();
@@ -7361,8 +7463,9 @@ const bodyEditor = (() => {
         if(rho<1e-6&&distance>1e-8){line.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),new THREE.Vector3(1,0,0));radius=distance/2;}
         line.scale.setScalar(radius);line.visible=$('exc').checked&&radius>0;line.userData.target=other;line.userData.radius=radius;
         // Cor pelo diâmetro atual: azul (perto) -> verde -> amarelo -> laranja -> vermelho (longe).
-        beCIColorForDiameter(2*radius,line.material.color);
-        line.material.opacity=excMaterial.opacity;
+        beCIColorForDiameter(2*radius,line.material.uniforms.lineColor.value).convertSRGBToLinear();
+         line.material.uniforms.layerWidthScale.value=ciWidthScaleForDiameter(2*radius);
+        line.material.uniforms.globalOpacity.value=excMaterial.opacity;
         diameterMin=Math.min(diameterMin,2*radius);diameterMax=Math.max(diameterMax,2*radius);
       });
       targets.forEach((line,key)=>{if(!used.has(key)){ca.remove(line);if(line.material&&line.material!==excMaterial)line.material.dispose();targets.delete(key);}});
@@ -7380,7 +7483,7 @@ const bodyEditor = (() => {
   $('apply').onclick=()=>safe(()=>{if(!selected)return;const p=['x','y','zpos'].map(num),r=['rx','ry','rz'].map(num);if([...p,...r].some(v=>!Number.isFinite(v)))throw new Error('Enter finite coordinates and angles.');selected.group.position.fromArray(p);selected.group.rotation.set(...r.map(THREE.MathUtils.degToRad));sync();});
   $('move-meron').onclick=()=>safe(()=>{const m=selected?.merons[selectedMeron];if(!m)return;const p=new THREE.Vector3(num('mx'),num('my'),num('mz'));if(!inside(selected,p))throw new Error('The Metalpha must remain inside its body.');m.position.copy(p);update();});
   $('delete').onclick=()=>{if(!selected)return;root.remove(selected.group);clearOwned(selected.group);bodies.splice(bodies.indexOf(selected),1);selected=null;if(bodies.length)select(bodies[0]);else{list();update();}};
-  $('ci-opacity').oninput=()=>{blueMaterial.opacity=num('ci-opacity');};$('exc-opacity').oninput=()=>{excMaterial.opacity=num('exc-opacity');bodies.forEach(b=>b.merons.forEach(m=>m.userData.pas.forEach(ca=>ca.userData.excTargets.forEach(line=>{line.material.opacity=excMaterial.opacity;}))));};$('grid').onchange=()=>{grid.visible=$('grid').checked;axes.visible=$('grid').checked;};
+  $('ci-opacity').oninput=()=>{blueMaterial.opacity=num('ci-opacity');blueCIMaterial.uniforms.globalOpacity.value=blueMaterial.opacity;};$('exc-opacity').oninput=()=>{excMaterial.opacity=num('exc-opacity');bodies.forEach(b=>b.merons.forEach(m=>m.userData.pas.forEach(ca=>ca.userData.excTargets.forEach(line=>{line.material.uniforms.globalOpacity.value=excMaterial.opacity;}))));};$('grid').onchange=()=>{grid.visible=$('grid').checked;axes.visible=$('grid').checked;};
   $('sign').onchange=update;$('exc').onchange=update;$('opacity').oninput=()=>bodies.forEach(b=>b.shell.material.opacity=num('opacity'));
   $('gap-apply').onclick=()=>safe(()=>{if(bodies.length!==2||bodies.some(b=>!['plate','box'].includes(b.shape)||b.group.rotation.x||b.group.rotation.y||b.group.rotation.z))throw new Error('Gap preset requires two unrotated plates / boxes.');const gap=num('gap');if(!Number.isFinite(gap)||gap<0)throw new Error('Gap must be nonnegative.');bodies[1].group.position.copy(bodies[0].group.position).add(new THREE.Vector3(0,0,(bodies[0].dims[2]+bodies[1].dims[2])/2+gap));sync();});
   function setRay(e){const rect=renderer.domElement.getBoundingClientRect();pointer.set((e.clientX-rect.left)/rect.width*2-1,-(e.clientY-rect.top)/rect.height*2+1);raycaster.setFromCamera(pointer,camera);}
@@ -8507,11 +8610,20 @@ const compalphaLab=(()=>{
   function overviewLayer(i){
     const r=LAYER_DEFS[i].r,positions=[],segments=24;
     for(let m=0;m<12;m++){const u=m*Math.PI/6,cu=Math.cos(u),su=Math.sin(u);for(let j=0;j<segments;j++)for(const k of [j,j+1]){const v=k*2*Math.PI/segments,rad=r*(1+Math.cos(v));positions.push(rad*cu,rad*su,r*Math.sin(v));}}
-    const g=new THREE.InstancedBufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));g.setAttribute('labOrigin',origins);g.setAttribute('labAxis',directions);g.instanceCount=0;
-    const m=new THREE.ShaderMaterial({uniforms:{lineColor:{value:new THREE.Color(LAYER_DEFS[i].cor)},lineOpacity:{value:i===0?.18:.13}},
-      vertexShader:'attribute vec3 labOrigin; attribute vec3 labAxis; void main(){vec3 z=normalize(labAxis); vec3 x=normalize(cross(abs(z.z)<0.9?vec3(0.,0.,1.):vec3(0.,1.,0.),z)); vec3 y=cross(z,x); vec3 pt=labOrigin+x*position.x+y*position.y+z*position.z; gl_Position=projectionMatrix*modelViewMatrix*vec4(pt,1.);}',
-      fragmentShader:'uniform vec3 lineColor; uniform float lineOpacity; void main(){gl_FragColor=vec4(lineColor,lineOpacity);}',transparent:true,depthWrite:false});
-    const obj=new THREE.LineSegments(g,m);obj.frustumCulled=false;obj.visible=false;root.add(obj);return obj;
+    const g=new THREE.InstancedBufferGeometry(),corners=[],starts=[],ends=[],indices=[];
+    for(let k=0;k<positions.length;k+=6){
+      const base=corners.length/3;
+      corners.push(-1,0,0,1,0,0,-1,1,0,1,1,0);
+      for(let v=0;v<4;v++){starts.push(positions[k],positions[k+1],positions[k+2]);ends.push(positions[k+3],positions[k+4],positions[k+5]);}
+      indices.push(base,base+2,base+1,base+2,base+3,base+1);
+    }
+    g.setIndex(indices);
+    g.setAttribute('position',new THREE.Float32BufferAttribute(corners,3));
+    g.setAttribute('instanceStart',new THREE.Float32BufferAttribute(starts,3));
+    g.setAttribute('instanceEnd',new THREE.Float32BufferAttribute(ends,3));
+    g.setAttribute('labOrigin',origins);g.setAttribute('labAxis',directions);g.instanceCount=0;
+    const m=makeAuxCIMaterial(LAYER_DEFS[i].cor,i===0?.18:.13,CI_WIDTH_SCALE[i],'lab');
+    const obj=makeAuxCIMesh(g,m);obj.visible=false;root.add(obj);return obj;
   }
   function build(){
     if(points)return;
@@ -8524,7 +8636,7 @@ const compalphaLab=(()=>{
   function ensureDetail(n){
     while(detail.length<n){const g=buildCompalpha(detail.length,12,0,true);for(const name of ['alphaPoint','alphaVector','alphaLabel']){const c=g.getObjectByName(name);if(c)c.visible=false;}g.visible=false;root.add(g);detail.push(g);}
   }
-  function invalidate(){root.clear();points=null;axes=null;boundary=null;edges=null;overview=[];detail=[];origins=null;directions=null;}
+  function invalidate(){overview.forEach(o=>{o.geometry.dispose();o.material.dispose();});root.clear();points=null;axes=null;boundary=null;edges=null;origins=null;directions=null;overview=[];detail=[];}
   function draw(){
     if(!engine)return;build();
     const p=engine.p,a=engine.a,selected=new Set(selection),hide=$('labHideOthers').checked&&selection.length>0,all=$('labAllCI').checked&&!hide,showAxes=$('labAxes').checked;
