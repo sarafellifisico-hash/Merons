@@ -1032,10 +1032,32 @@ body.pair-mode.magnet-gravity-active #panel:not(.minimized) { top:16px!important
           <button type="button" id="maGuided" class="force-action active" aria-pressed="true">Guided assembly</button>
           <button type="button" id="maFree" class="force-action" aria-pressed="false">Free relaxation</button>
         </div>
+        <button type="button" id="maRelease" class="force-action mt-2" style="width:100%" title="Initialize 12 Cα in the exact guided geometry, then release every Pa and Eα with pressure off">Release Metalpha (12 Cα)</button>
         <div id="maFreeControls" hidden>
+          <div class="sec-title mt-3">Interaction model</div>
+          <div class="force-action-grid" role="group" aria-label="Free interaction model">
+            <button type="button" id="maGeometricModel" class="force-action active" aria-pressed="true">Geometric</button>
+            <button type="button" id="maPreviousModel" class="force-action" aria-pressed="false">Previous IG</button>
+          </div>
+          <div id="maModelNote" class="panel-note mt-2">Experimental local CI compatibility; no target vertices or fixed bonds.</div>
           <div class="force-action-grid mt-2">
             <button type="button" id="maPause" class="force-action">Pause</button>
             <button type="button" id="maScatter" class="force-action">Scatter again</button>
+          </div>
+          <div class="control-row mt-3">
+            <div class="sec-title">Angular perturbation</div>
+            <div class="flex items-center justify-between mb-1">
+              <label for="maPerturbIndex" class="text-[11.5px] text-[#a6b2ca]">Compalpha</label>
+              <span id="maPerturbIndexValue" class="mono text-[12px] text-[#d6e3ff]">Cα 1</span>
+            </div>
+            <input type="range" id="maPerturbIndex" min="1" max="12" value="1" step="1">
+            <div class="flex items-center justify-between mb-1">
+              <label for="maPerturbAngle" class="text-[11.5px] text-[#a6b2ca]">Tilt angle</label>
+              <span id="maPerturbAngleValue" class="mono text-[12px] text-[#d6e3ff]">20°</span>
+            </div>
+            <input type="range" id="maPerturbAngle" min="5" max="45" value="20" step="5">
+            <button type="button" id="maPerturb" class="force-action mt-2" style="width:100%">Perturb one Eα</button>
+            <div id="maPerturbStats" class="mono text-[11px] text-[#a6b2ca] mt-2" style="white-space:pre-line">Release the structure, then perturb an axis.</div>
           </div>
           <div class="control-row mt-3">
             <div class="flex items-center justify-between mb-1">
@@ -1054,7 +1076,7 @@ body.pair-mode.magnet-gravity-active #panel:not(.minimized) { top:16px!important
           <label class="flex items-center gap-2 cursor-pointer mt-2"><input type="checkbox" id="maPressureBoundary" class="check" checked>Show pressure boundary</label>
           <div class="panel-note mt-2">A soft spherical boundary contracts toward the target radius and pushes only Pa outside it inward. Pressure 0% releases the cluster. Neither vertex positions nor Alpha Axes are prescribed.</div>
           <div id="maFreeStats" class="mono text-[11px] text-[#a6b2ca] mt-3" style="white-space:pre-line"></div>
-          <div class="panel-note mt-2">Experimental angular IG: blue = favorable orientation within 1.2 DM; white = unfavorable orientation or near the IMC limit. Eα directions evolve under torque; Pa–Pa cannot be less than D(IMC). No target structure is imposed.</div>
+          <div id="maLinkNote" class="panel-note mt-2">Blue = favorable local compatibility; white = unfavorable interaction or near the IMC limit. Eα evolve collectively; the Pa–Pa lower bound remains D(IMC).</div>
         </div>
         <div id="maGuidedNote" class="panel-note mt-2">Prescribed geometric assembly; incomplete triads use tentative docking positions.</div>
       </div>
@@ -7554,6 +7576,7 @@ const metalphaAssembly = (() => {
   });
   let active=false, saved=null, items=[], links=null, repulsion=null, triangles=null, pressureBoundary=null;
   let count=1, triadMode=false, mode='guided', paused=false, playing=false, nextAt=0;
+  let freeModel='geometric', perturbation=null, perturbIndex=1, perturbAngle=20;
   let transition=null, particles=[], freeTime=0, freeStats=null, lastNow=0, accumulator=0, lastReadout=0;
   let unit=1.7320508075688772;
   const motionMs=1250, intervalMs=1900, dt=.01;
@@ -7696,7 +7719,7 @@ const metalphaAssembly = (() => {
     $('maPlay').classList.remove('active');
   }
   function stageDescription(){
-    if(mode==='free')return count+' Cα · free relaxation with angular IG';
+    if(mode==='free')return count+' Cα · '+(freeModel==='geometric'?'geometric relaxation':'free relaxation with previous IG');
     if(count===1)return '1 Cα · isolated Compalpha';
     if(count===2)return '2 Cα · joined pair, Alpha Axes at 90°';
     if(count===3)return '3 Cα · first Alpha Triad, axes at 60° (acute angle)';
@@ -7717,6 +7740,20 @@ const metalphaAssembly = (() => {
     }
     $('maStage').textContent=stageDescription();
     $('maFreeControls').hidden=mode!=='free';
+    for(const [id,on] of [['maGeometricModel',freeModel==='geometric'],['maPreviousModel',freeModel==='dipolar']]){
+      $(id).setAttribute('aria-pressed',String(on));$(id).classList.toggle('active',on);
+    }
+    $('maModelNote').textContent=freeModel==='geometric'
+      ?'Local geometric trial: d = 1 DM, oriented Eα angle = 120°, and Eα₁ + Eα₂ parallel to Pa–Pa. No target vertices or fixed bonds. Interaction fades to zero outside 0.67–1.33 DM.'
+      :'Previous experimental dipolar IG; favors head-to-tail orientation.';
+    $('maLinkNote').textContent=freeModel==='geometric'
+      ?'Blue = favorable local compatibility; white = unfavorable interaction or near IMC contact. A geometric triangle is not necessarily a coherent Alpha Triad.'
+      :'Blue = favorable previous IG; white = unfavorable orientation or near IMC contact.';
+    perturbIndex=Math.min(count,Math.max(1,perturbIndex));
+    $('maPerturbIndex').max=String(count);$('maPerturbIndex').value=String(perturbIndex);
+    $('maPerturbIndexValue').textContent='Cα '+perturbIndex;
+    $('maPerturbAngleValue').textContent=perturbAngle+'°';
+    $('maPerturb').disabled=mode!=='free'||!particles.length;
     $('maGuidedNote').hidden=mode!=='guided';
     $('maFaceAligned').disabled=mode!=='guided';
     $('maPause').textContent=paused?'Resume':'Pause';
@@ -7791,14 +7828,47 @@ const metalphaAssembly = (() => {
   function angularAgreement(a,b,n){
     return THREE.MathUtils.clamp((3*a.dot(n)*b.dot(n)-a.dot(b))*.5,-1,1);
   }
+  // Candidate local structural relation, inferred from the 24 edges of the
+  // guided Metalpha but evaluated identically on ALL pairs, without vertex
+  // indices, templates, permanent bonds, or reference-pose forces.
+  // U = h(r) [-1 + 2(a·b+1/2)^2 + |n × (a+b)|^2],
+  // h=(1-((r-1)/0.33)^2)^2 inside its support, zero outside.
+  // Units are dimensionless DM. The hard IMC projection is independent.
+  const geometricRange=.33*interactionDistance;
+  function geometricResidual(a,b,n){
+    const sum=a.clone().add(b),t=sum.dot(n),perp=sum.addScaledVector(n,-t);
+    const d=a.dot(b)+.5;
+    return {d,t,perp,penalty:2*d*d+perp.lengthSq(),error:d*d+perp.lengthSq()};
+  }
   function solve(list){
     const forces=list.map(()=>new THREE.Vector3()),torques=list.map(()=>new THREE.Vector3());
     let energy=0,neighbors=0,totalForce=0,totalTorque=0,minDistance=Infinity,pairAgreement=null;
+    let compatibleEdges=0,nearEdges=0,angularResidual=0;
     for(let i=0;i<list.length;i++)for(let j=i+1;j<list.length;j++){
       const a=list[i].axis,b=list[j].axis,delta=list[j].pos.clone().sub(list[i].pos);
       const actual=delta.length(),r=Math.max(minPaDistance,actual);
       const n=actual>1e-12?delta.multiplyScalar(1/actual):new THREE.Vector3(1,0,0);
       minDistance=Math.min(minDistance,actual);
+      if(freeModel==='geometric'){
+        const q=(r-interactionDistance)/geometricRange;
+        if(Math.abs(q)>=1)continue;
+        const g=geometricResidual(a,b,n),h=(1-q*q)**2;
+        const dh=-4*q*(1-q*q)/geometricRange,L=-1+g.penalty;
+        energy+=h*L;
+        // F_i = ∇_delta U; -Eα × ∂U/∂Eα is the rotational torque.
+        const force=n.clone().multiplyScalar(dh*L).addScaledVector(g.perp,-2*h*g.t/r);
+        const magnitude=force.length();if(magnitude>60)force.multiplyScalar(60/magnitude);
+        forces[i].add(force);forces[j].sub(force);
+        const gradA=b.clone().multiplyScalar(4*g.d).addScaledVector(g.perp,2);
+        const gradB=a.clone().multiplyScalar(4*g.d).addScaledVector(g.perp,2);
+        torques[i].add(a.clone().cross(gradA).multiplyScalar(-h));
+        torques[j].add(b.clone().cross(gradB).multiplyScalar(-h));
+        if(Math.abs(actual-interactionDistance)<=.1*interactionDistance){
+          nearEdges++;angularResidual+=g.error;if(g.error<=.01)compatibleEdges++;
+        }
+        if(actual>=.8*interactionDistance&&actual<=1.2*interactionDistance)neighbors++;
+        continue;
+      }
       const an=a.dot(n),bn=b.dot(n),c=angularAgreement(a,b,n);
       if(list.length===2)pairAgreement=c;
       // Keep the reference Gaussian attraction and quartic repulsion, but
@@ -7844,7 +7914,7 @@ const metalphaAssembly = (() => {
     energy+=wallEnergy;
     forces.forEach(force=>totalForce+=force.length());
     torques.forEach(torque=>totalTorque+=torque.length());
-    return {forces,torques,energy,neighbors,totalForce,totalTorque,minDistance,pairAgreement,wallEnergy,wallForce,wallContacts};
+    return {forces,torques,energy,neighbors,totalForce,totalTorque,minDistance,pairAgreement,wallEnergy,wallForce,wallContacts,compatibleEdges,nearEdges,angularRms:nearEdges?Math.sqrt(angularResidual/nearEdges):null};
   }
   function centerParticles(){
     if(!particles.length)return;
@@ -7895,6 +7965,16 @@ const metalphaAssembly = (() => {
   }
   function particle(){
     let position;
+    if(freeModel==='geometric'){
+      // The local potential has finite support. Scatter close enough to permit
+      // interactions without giving any Cα a destination or preset orientation.
+      if(particles.length===1)position=particles[0].pos.clone().addScaledVector(randomAxis(),(1.08+.17*Math.random())*interactionDistance);
+      else for(let attempt=0;attempt<150;attempt++){
+        position=randomAxis().multiplyScalar(1.35*Math.cbrt(Math.random())*interactionDistance);
+        if(particles.every(p=>p.pos.distanceTo(position)>minPaDistance*1.05))break;
+      }
+      return newFreeParticle(position,randomAxis());
+    }
     // The two-Ca experiment starts within visible interaction range, with
     // independent random polarities; their final positions are never set.
     if(particles.length===1){
@@ -7905,8 +7985,9 @@ const metalphaAssembly = (() => {
         if(particles.every(p=>p.pos.distanceTo(position)>minPaDistance*1.25))break;
       }
     }
-    return {pos:position,vel:new THREE.Vector3(),acc:new THREE.Vector3(),axis:randomAxis(),omega:new THREE.Vector3(),torque:new THREE.Vector3()};
+    return newFreeParticle(position,randomAxis());
   }
+  function newFreeParticle(pos,axis){return {pos,vel:new THREE.Vector3(),acc:new THREE.Vector3(),axis,omega:new THREE.Vector3(),torque:new THREE.Vector3()};}
   function drawFree(){
     for(let i=0;i<count;i++){
       items[i].position.copy(particles[i].pos).multiplyScalar(unit);
@@ -7920,7 +8001,7 @@ const metalphaAssembly = (() => {
   }
   function prepareFree(n,scatter=false){
     build();
-    transition=null;count=n;
+    transition=null;count=n;clearPerturbation();
     if(scatter){particles=[];freeTime=0;paused=false;}
     particles=particles.slice(0,n);
     while(particles.length<n)particles.push(particle());
@@ -7928,6 +8009,44 @@ const metalphaAssembly = (() => {
     if(scatter)openPressureBoundary();
     refreshForces();
     lastNow=0;accumulator=0;drawFree();syncVisible();syncUi();updateLinks();fit(true);readout(true);
+  }
+  // The reference orientation is used ONLY to report the angular response.
+  // It is never consulted by solve() or by the integration of any Ca.
+  function clearPerturbation(){
+    perturbation=null;
+    $('maPerturbStats').textContent='Release the structure, then perturb an axis.';
+  }
+  function measurePerturbation(){
+    if(!perturbation||perturbation.reference.length!==particles.length)return;
+    perturbation.current=particles.map((p,i)=>THREE.MathUtils.radToDeg(p.axis.angleTo(perturbation.reference[i])));
+    perturbation.current.forEach((angle,i)=>{perturbation.peaks[i]=Math.max(perturbation.peaks[i],angle);});
+  }
+  function perturbAxis(){
+    if(mode!=='free'||!particles.length)return;
+    const i=Math.min(particles.length-1,Math.max(0,perturbIndex-1));
+    perturbation={index:i,angle:perturbAngle,start:freeTime,reference:particles.map(p=>p.axis.clone()),current:particles.map(()=>0),peaks:particles.map(()=>0)};
+    const p=particles[i],basis=Math.abs(p.axis.z)<.9?zAxis:new THREE.Vector3(1,0,0);
+    const axis=new THREE.Vector3().crossVectors(p.axis,basis).normalize();
+    p.axis.applyAxisAngle(axis,THREE.MathUtils.degToRad(perturbAngle)).normalize();
+    // Do not freeze, steer, or reset any of the other axes.
+    measurePerturbation();refreshForces();drawFree();updateLinks();readout(true);
+  }
+  function releaseMetalpha(){
+    stopPlay();build();mode='free';transition=null;count=12;paused=false;
+    pressureLevel=0;pressureRadius=pressureTarget;freeTime=0;clearPerturbation();
+    // Guided coordinates are INITIAL CONDITIONS only. No target positions
+    // or axis references enter the free equations after this initialization.
+    const positions=activePositions(12),axes=stageAxes(12);
+    particles=positions.map((p,i)=>newFreeParticle(p.divideScalar(unit),axes[i]));
+    centerParticles();enforceMinimumSpacing();refreshForces();
+    lastNow=0;accumulator=0;drawFree();syncVisible();syncUi();updateLinks();fit(true);readout(true);
+  }
+  function changeFreeModel(model){
+    if(freeModel===model)return;
+    freeModel=model;clearPerturbation();
+    // Switch equations on the current configuration, preserving positions
+    // and momenta, so the two models can be compared without a new scatter.
+    refreshForces();syncUi();updateLinks();readout(true);
   }
   function integrate(){
     const rotation=new THREE.Quaternion();
@@ -7942,7 +8061,7 @@ const metalphaAssembly = (() => {
       const w=p.omega.length();
       if(w>1e-10)p.axis.applyQuaternion(rotation.setFromAxisAngle(p.omega.clone().multiplyScalar(1/w),w*dt)).normalize();
     }
-    enforceMinimumSpacing();centerParticles();advancePressureBoundary();refreshForces();freeTime+=dt;
+    enforceMinimumSpacing();centerParticles();advancePressureBoundary();refreshForces();freeTime+=dt;measurePerturbation();
   }
   function setCount(n,animate=true){
     n=Math.max(1,Math.min(12,Math.round(n)));
@@ -7960,11 +8079,14 @@ const metalphaAssembly = (() => {
       const a=items[i].position,b=items[j].position,d=a.distanceTo(b)/unit;
       if(mode==='free'){
         if(d>=.8*interactionDistance&&d<=1.2*interactionDistance)adjacency[i][j]=adjacency[j][i]=true;
-        if(d<=1.2*interactionDistance&&particles[i]&&particles[j]){
+        if(d<=(freeModel==='geometric'?1.33:1.2)*interactionDistance&&particles[i]&&particles[j]){
           const direction=b.clone().sub(a).normalize();
-          const agreement=angularAgreement(particles[i].axis,particles[j].axis,direction);
-          if(d<=minPaDistance+.05*interactionDistance||agreement<-.05){writePoint(imc,w++,a);writePoint(imc,w++,b);}
-          else if(agreement>.05){writePoint(mc,m++,a);writePoint(mc,m++,b);}
+          const agreement=freeModel==='geometric'
+            ?1-geometricResidual(particles[i].axis,particles[j].axis,direction).penalty
+            :angularAgreement(particles[i].axis,particles[j].axis,direction);
+          const inRange=freeModel!=='geometric'||Math.abs(d-interactionDistance)<geometricRange;
+          if(d<=minPaDistance+.05*interactionDistance||(inRange&&agreement<-.05)){writePoint(imc,w++,a);writePoint(imc,w++,b);}
+          else if(inRange&&agreement>.05){writePoint(mc,m++,a);writePoint(mc,m++,b);}
         }
       }else if(d>=.8&&d<=1.2){adjacency[i][j]=adjacency[j][i]=true;writePoint(mc,m++,a);writePoint(mc,m++,b);}
     }
@@ -7985,7 +8107,7 @@ const metalphaAssembly = (() => {
     for(const [object,attr,n] of [[links,mc,m],[repulsion,imc,w],[triangles,face,f]]){
       attr.needsUpdate=true;object.geometry.setDrawRange(0,n);
     }
-    let label=mode==='guided'?complete+' complete Alpha Triad'+(complete===1?'':'s')+' · '+m/2+' MC links':m/2+' favorable IG links · '+w/2+' repulsive/near-IMC links · '+f/3+' geometric triangles';
+    let label=mode==='guided'?complete+' complete Alpha Triad'+(complete===1?'':'s')+' · '+m/2+' MC links':m/2+(freeModel==='geometric'?' favorable local links':' favorable IG links')+' · '+w/2+' repulsive/near-IMC links · '+f/3+' geometric triangles';
     if (mode==='guided' && count===12 && !transition && f/3===8 && $('maFaceAligned').checked) {
       label += ' · 24 face-aligned IMC';
     }
@@ -8008,7 +8130,22 @@ const metalphaAssembly = (() => {
       const low=Math.min(...degree),high=Math.max(...degree);
       proximity='\nNear pairs (≤1.14 × min.): '+pairs+'\nNear neighbors per Cα: '+low+(high===low?'':'–'+high);
     }
-    $('maFreeStats').textContent='Min. Pa–Pa: '+minimum+'\nIMC limit: '+minPaDistance.toFixed(3)+' DM'+pair+
+    let structural='';
+    if(freeModel==='geometric'){
+      structural='\nCompatible MC links (±0.10 DM; angular residual ≤0.10): '+freeStats.compatibleEdges+'/'+freeStats.nearEdges;
+      structural+='\nAngular residual RMS: '+(freeStats.angularRms===null?'—':freeStats.angularRms.toFixed(4));
+    }
+    if(count===12){
+      const check=assessMetalphaSearch(particles.flatMap(p=>p.pos.toArray()),particles.flatMap(p=>p.axis.toArray()));
+      structural+='\nCuboctahedral error: '+(100*check.error).toFixed(2)+'% · edges '+check.edges+'/24';
+      structural+='\nCoherent Alpha Triads: '+check.coherentTriads+'/4 · '+(check.match?'Cuboctahedral geometry':'Different geometry');
+    }
+    const angularSpeed=Math.sqrt(particles.reduce((sum,p)=>sum+p.omega.lengthSq(),0)/Math.max(1,particles.length));
+    if(perturbation){
+      const i=perturbation.index,others=perturbation.current.filter((_,j)=>i!==j),peaks=perturbation.peaks.filter((_,j)=>i!==j);
+      $('maPerturbStats').textContent='Cα '+(i+1)+' initially tilted '+perturbation.angle+'°\nCurrent deviation: '+perturbation.current[i].toFixed(2)+'°\nOther Eα changed ≥0.5°: '+peaks.filter(x=>x>=.5).length+'/'+others.length+'\nOther Eα max now / peak: '+Math.max(0,...others).toFixed(2)+'° / '+Math.max(0,...peaks).toFixed(2)+'°\nElapsed: '+(freeTime-perturbation.start).toFixed(2)+' s';
+    }
+    $('maFreeStats').textContent='Min. Pa–Pa: '+minimum+'\nIMC limit: '+minPaDistance.toFixed(3)+' DM'+pair+structural+'\nAngular speed RMS: '+THREE.MathUtils.radToDeg(angularSpeed).toFixed(2)+'°/s'+
       '\nCluster radius: '+clusterRadius().toFixed(3)+' DM'+confinement+proximity+
       '\nPotential U: '+freeStats.energy.toFixed(3)+'\nSum |F|: '+freeStats.totalForce.toFixed(3)+' · Sum |τ|: '+freeStats.totalTorque.toFixed(3)+'\nTime: '+freeTime.toFixed(2)+' s';
   }
@@ -8021,7 +8158,7 @@ const metalphaAssembly = (() => {
     if(mode===next)return;
     stopPlay();mode=next;transition=null;
     if(next==='free'){prepareFree(count,true);fit();}
-    else{paused=false;guidedTo(count,true);fit();}
+    else{paused=false;clearPerturbation();guidedTo(count,true);fit();}
   }
   function enter(){
     if(active)return;
@@ -8093,6 +8230,12 @@ const metalphaAssembly = (() => {
   };
   $('maGuided').onclick=()=>switchMode('guided');
   $('maFree').onclick=()=>switchMode('free');
+  $('maRelease').onclick=releaseMetalpha;
+  $('maGeometricModel').onclick=()=>changeFreeModel('geometric');
+  $('maPreviousModel').onclick=()=>changeFreeModel('dipolar');
+  $('maPerturbIndex').oninput=e=>{perturbIndex=Number(e.target.value);$('maPerturbIndexValue').textContent='Cα '+perturbIndex;};
+  $('maPerturbAngle').oninput=e=>{perturbAngle=Number(e.target.value);$('maPerturbAngleValue').textContent=perturbAngle+'°';};
+  $('maPerturb').onclick=perturbAxis;
   $('maPause').onclick=()=>{paused=!paused;lastNow=0;accumulator=0;syncUi();};
   $('maScatter').onclick=()=>{prepareFree(count,true);fit();};
   $('maPressure').oninput=e=>{
