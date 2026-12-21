@@ -189,7 +189,8 @@ Check your Browserslist config to be sure that your targets are set up correctly
     color:#c4cee0;
   }
   .distance-stage.structures-toggle.off { color:#71829f; text-decoration:line-through; }
-  body:not(.builder-forces-active) #triadDistanceLabel { display:none; }
+  body:not(.builder-forces-active):not(.builder-build-distances) #triadDistanceLabel { display:none; }
+  body.builder-build-distances #triadDistanceLabel .distance-stage:disabled { opacity:.4;cursor:default; }
   #panel {
     position: fixed;
     left: 16px;
@@ -888,7 +889,7 @@ body.pair-mode.magnet-gravity-active #panel:not(.minimized) { top:16px!important
   <button type="button" class="distance-stage" data-distance-stage="md" title="Meronic Distance">Md · 1</button>
   <button type="button" class="distance-stage" data-distance-stage="mod" title="Molecular Distance">Mod · 24</button>
   <button type="button" class="distance-stage" data-distance-stage="exd" title="Exomolecular Distance">Exd · 96</button>
-  <button type="button" id="topStructuresToggle" class="distance-stage structures-toggle" title="Hide or show the five Metalpha structures">Hide Structures</button>
+  <button type="button" id="topStructuresToggle" class="distance-stage structures-toggle" title="Hide or show the Metalpha structures">Hide Structures</button>
 </div>
 <section id="comparisonOverlay" aria-hidden="true" aria-label="Stable Meronic Isomer comparison workspace">
   <div class="comparison-grid" aria-live="polite">
@@ -969,6 +970,18 @@ body.pair-mode.magnet-gravity-active #panel:not(.minimized) { top:16px!important
       </div>
 
       <div class="control-card">
+        <div class="sec-title">Interaction distances</div>
+        <div class="force-action-grid" role="group" aria-label="Build interaction circles">
+          <button type="button" id="buildCIParticipating" class="force-action" aria-pressed="false">Participating CI</button>
+          <button type="button" id="buildCIManual" class="force-action active" aria-pressed="true">All CI / manual</button>
+        </div>
+        <div class="force-action-grid mt-2">
+          <button type="button" id="buildCICycle" class="force-action" aria-pressed="false">Auto cycle</button>
+          <button type="button" id="buildCIFit" class="force-action">Fit view</button>
+        </div>
+        <div id="buildCIStatus" class="panel-note mt-2" aria-live="polite">Choose Md, Mod or Exd above to display the participating circles for the selected Meron.</div>
+      </div>
+      <div class="control-card" id="buildManualCICard">
         <div class="sec-title" id="circleTypesTitle">Circle Types and Diameters</div>
         <div class="compact-checks">
           <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" class="check layer-toggle" data-layer="0" checked><span><span class="legend-dot" style="background:#ffffff"></span>IMC · D 0.464</span></label>
@@ -3413,6 +3426,11 @@ let fiveMeronRIDistanceAnimation = null;
 let fiveMeronMetalphasVisible = true;
 let fiveMeronRIDistanceStage = 'md';
 let meronModeRestoreCount = 1;
+// Generalized Build distance presentation; independent of the original Forces demo.
+let buildInteractionActive=false,buildInteractionStage='md',buildInteractionProgress=0;
+let buildInteractionAuto=false,buildInteractionDirection=-1,buildInteractionTransition=null,buildInteractionNextAt=0;
+let buildInteractionStructures=true,buildInteractionScene=null,buildInteractionSaved=null;
+let buildInteractionTab='build';
 
 // === DANÇA DO CUBOCTAEDRO - IC 30-40° ===
 let danceEnabled = true;
@@ -3589,6 +3607,9 @@ function activatePanelTab(tabName) {
     button.classList.toggle('active', selected);
     button.setAttribute('aria-pressed', String(selected));
   });
+  buildInteractionTab=tabName;
+  if(tabName==='forces'&&buildInteractionActive)disableBuildInteraction(true);
+  syncBuildInteractionUI();
   if (tabName === 'forces') syncForceControls(true);
   queueMicrotask(() => setMagnetGravityMode(tabName === 'magnet-gravity'));
 }
@@ -4476,7 +4497,7 @@ function getRIDistanceVisual() {
 function updateRIDistancePresentation() {
   const visual = getRIDistanceVisual();
   const label = document.getElementById('triadDistanceLabel');
-  if (label) {
+  if (label && !buildInteractionActive && buildInteractionTab==='forces') {
     label.querySelectorAll('[data-distance-stage]').forEach(item => {
       item.classList.toggle('active', item.dataset.distanceStage === visual.stage);
       item.setAttribute('aria-pressed', String(item.dataset.distanceStage === visual.stage));
@@ -5970,7 +5991,7 @@ function setupSpatialDocking() {
   // 1 -> 0 through 24 -> 24, then preserve the physical 24 -> 96 interval.
   // This gives a flush Md fit without introducing a jump during animation.
   let effectiveInterMeronDist = currentInterMeronDist;
-  if (fiveMeronRIDistanceMode) {
+  if (fiveMeronRIDistanceMode || buildInteractionActive) {
     effectiveInterMeronDist = currentInterMeronDist <= MOLECULAR_TRIAD_SEPARATION_DISTANCE
       ? Math.max(0, currentInterMeronDist - MERONIC_TRIAD_SEPARATION_DISTANCE) *
         MOLECULAR_TRIAD_SEPARATION_DISTANCE /
@@ -6147,6 +6168,7 @@ function disposeUniverseResources() {
   materials.forEach(material => material.dispose());
   geometries.forEach(geometry => geometry.dispose());
   universeGroup.clear();
+  buildInteractionScene=null;
   window.metalphaAssembly?.invalidate();
   window.compalphaLab?.invalidate();
   alphaLabelMaterialCache.clear();
@@ -6180,7 +6202,7 @@ function buildUniverse() {
   riAnimatedCircles = [];
 
   for(let i=0; i<currentMeronCount; i++){
-    const mg = i < 69 ? buildMeronGroup(i) : buildLightweightMeronGroup(i);
+    const mg = (i===0 || (!buildInteractionActive && i < 69)) ? buildMeronGroup(i) : buildLightweightMeronGroup(i);
     universeGroup.add(mg);
     meronGroups.push(mg);
   }
@@ -6204,6 +6226,7 @@ function buildUniverse() {
   });
   applyMetalphaVisibility();
   applyRIState();
+  if(buildInteractionActive)rebuildBuildInteractionScene();
 }
 
 function updateLabelVisibility(){
@@ -6225,7 +6248,7 @@ function updateLayerVisibility(){
     compalphas.forEach(c => {
       if (!c.userData.layerGroups[layer]) return;
       const belongsToMetalpha = meronGroups[0]?.userData.localComps.includes(c);
-      c.userData.layerGroups[layer].visible = cb.checked && !(riRunning && belongsToMetalpha);
+      c.userData.layerGroups[layer].visible = !buildInteractionActive && cb.checked && !(riRunning && belongsToMetalpha);
     });
   });
 }
@@ -6312,6 +6335,7 @@ function applyFiveMeronMetalphaVisibility() {
     topButton.setAttribute('aria-pressed', String(active && fiveMeronMetalphasVisible));
   }
   syncForceControls();
+  if(buildInteractionActive)applyBuildInteractionVisibility();
 }
 
 function applyRIState() {
@@ -6320,11 +6344,11 @@ function applyRIState() {
   metalpha.userData.localComps.forEach(comp => {
     comp.userData.layerGroups.forEach((layerGroup, layerIndex) => {
       const checkbox = document.querySelector(`.layer-toggle[data-layer="${layerIndex}"]`);
-      layerGroup.visible = (!riRunning || forceATPresentation) && (checkbox?.checked ?? true);
+      layerGroup.visible = !buildInteractionActive && (!riRunning || forceATPresentation) && (checkbox?.checked ?? true);
     });
   });
   if (metalpha.userData.interactionGroup) {
-    metalpha.userData.interactionGroup.visible = riRunning;
+    metalpha.userData.interactionGroup.visible = !buildInteractionActive && riRunning;
   }
   updateCommonRICircles(metalpha);
 
@@ -6388,6 +6412,7 @@ function syncFiveMeronRIDistanceUI() {
 }
 
 function activateFiveMeronRIDistance(stageName, animate = true) {
+  if(buildInteractionActive)disableBuildInteraction(true);
   const target = FIVE_MERON_RI_DISTANCES[stageName];
   if (!target) return;
   fiveMeronRIDistanceStage = stageName;
@@ -6500,7 +6525,344 @@ function activateFiveMeronRIDistance(stageName, animate = true) {
   }
 }
 
+// Build: project the face-circle presentation onto the selected growth
+// topology. Md uses the actual triangular faces of each cuboctahedron;
+// expanded stages use the tetrahedral junctions of its docking graph.
+// All circles are batched into two instanced GPU draws, with no toroid
+// geometry per Compalpha and no fixed limit at Meron 69.
+function buildDistanceAt(progress){
+  const p=THREE.MathUtils.clamp(progress,0,2);
+  return p<=1?THREE.MathUtils.lerp(IC_DIAMETERS[1],IC_DIAMETERS[3],p):THREE.MathUtils.lerp(IC_DIAMETERS[3],IC_DIAMETERS[5],p-1);
+}
+function buildGapAt(progress){
+  const d=buildDistanceAt(progress);
+  return d<=IC_DIAMETERS[3]?(d-IC_DIAMETERS[1])*IC_DIAMETERS[3]/(IC_DIAMETERS[3]-IC_DIAMETERS[1]):d;
+}
+function makeBuildInteractionDescriptors(count,distance){
+  const states=simulateGrowthPlan(MERON_GROWTH.slice(0,count));
+  const centers=states.map(state=>state.position.clone().multiplyScalar(distance));
+  const md=[],expanded=[],facesSeen=new Set(),triangleSeen=new Set(),covered=new Set(),contacts=[];
+  const adjacency=Array.from({length:count},()=>[]);
+  const dockingDistance=basePositions[triades[0].indices[0]].clone().add(basePositions[triades[0].indices[1]]).add(basePositions[triades[0].indices[2]]).divideScalar(3).length()*distance/110*2;
+  const pairKey=(i,j)=>i<j?i+':'+j:j+':'+i;
+  const positionKey=p=>p.toArray().map(x=>Math.round(x*1e5)).join(',');
+  function ring(list,anchor,center,u,v,radius,role){
+    list.push({anchor:anchor.clone(),offset:center.clone().sub(anchor),u:u.clone(),v:v.clone(),radius,role});
+  }
+  function triangleRings(list,points,anchor,normalHint){
+    const center=points.reduce((sum,p)=>sum.add(p),new THREE.Vector3()).divideScalar(3);
+    const radius=points.reduce((sum,p)=>sum+p.distanceTo(center),0)/3;
+    const u=points[0].clone().sub(center).normalize();
+    const normal=new THREE.Vector3().subVectors(points[1],points[0]).cross(new THREE.Vector3().subVectors(points[2],points[0])).normalize();
+    if(normalHint&&normal.dot(normalHint)<0)normal.negate();
+    const v=normal.clone().cross(u).normalize();
+    ring(list,anchor,center,u,v,radius,1);
+    // Same tangent incircle construction as Forces (3 intra + 1 common).
+    points.forEach(p=>{
+      const r=radius*INTRA_COMMON_RATIO;
+      const c=center.clone().addScaledVector(p.clone().sub(center).normalize(),radius-r);
+      ring(list,anchor,c,u,v,r,0);
+    });
+  }
+  // A shared physical face is rendered once, even if two Metalphas use it.
+  for(let i=0;i<count;i++){
+    const center=centers[i],q=states[i].quaternion;
+    for(const face of cuboFaces.slice(0,8)){
+      const points=face.indices.map(k=>basePositions[k].clone().multiplyScalar(distance/110).applyQuaternion(q).add(center));
+      const key=points.map(positionKey).sort().join('|');
+      if(facesSeen.has(key))continue;
+      facesSeen.add(key);
+      const hint=points.reduce((sum,p)=>sum.add(p),new THREE.Vector3()).divideScalar(3).sub(center);
+      triangleRings(md,points,center,hint);
+    }
+  }
+  // Find ALL compact face-to-face contacts, not just the construction tree.
+  // This includes the shared connectors/closure links in foundations 5F–6F.
+  for(let i=0;i<count;i++)for(let j=i+1;j<count;j++){
+    if(Math.abs(centers[i].distanceTo(centers[j])-dockingDistance)>Math.max(1e-6,dockingDistance*1e-5))continue;
+    adjacency[i].push(j);adjacency[j].push(i);contacts.push([i,j]);
+  }
+  let junctionTriangles=0,pairConnections=0;
+  // The four surrounding centers of a full Alpha junction form the
+  // four equilateral triangles used in the four-Metalpha Forces view.
+  // Only triangles supported by existing docking contacts are drawn.
+  for(let i=0;i<count;i++){
+    const ids=adjacency[i];
+    for(let a=0;a<ids.length;a++)for(let b=a+1;b<ids.length;b++)for(let c=b+1;c<ids.length;c++){
+      const triple=[ids[a],ids[b],ids[c]],p=triple.map(j=>centers[j]);
+      const sides=[p[0].distanceTo(p[1]),p[1].distanceTo(p[2]),p[2].distanceTo(p[0])];
+      if(Math.max(...sides)-Math.min(...sides)>dockingDistance*1e-5)continue;
+      triple.forEach(j=>covered.add(pairKey(i,j)));
+      const key=triple.slice().sort((a,b)=>a-b).join(':');
+      if(triangleSeen.has(key))continue;
+      triangleSeen.add(key);junctionTriangles++;
+      const centroid=p.reduce((sum,v)=>sum.add(v),new THREE.Vector3()).divideScalar(3);
+      triangleRings(expanded,p,new THREE.Vector3(),centroid.clone().sub(centers[i]));
+    }
+  }
+  // Incomplete junctions (including a two-Metalpha assembly) use the
+  // pair diagram: common circle through the two centers and two intra
+  // circles meeting at the midpoint. No nonexistent neighbor is drawn.
+  for(const [i,j] of contacts){
+    if(covered.has(pairKey(i,j)))continue;
+    pairConnections++;
+    const a=centers[i],b=centers[j],center=a.clone().add(b).multiplyScalar(.5);
+    const u=b.clone().sub(a).normalize(),radius=a.distanceTo(b)*.5;
+    const ref=new THREE.Vector3(0,0,1).applyQuaternion(states[i].quaternion);
+    if(Math.abs(ref.dot(u))>.95)ref.set(0,1,0);
+    if(Math.abs(ref.dot(u))>.95)ref.set(1,0,0);
+    const v=ref.addScaledVector(u,-ref.dot(u)).normalize(),origin=new THREE.Vector3();
+    ring(expanded,origin,center,u,v,radius,1);
+    ring(expanded,origin,center.clone().addScaledVector(u,-radius*.5),u,v,radius*.5,0);
+    ring(expanded,origin,center.clone().addScaledVector(u,radius*.5),u,v,radius*.5,0);
+  }
+  // Expanded rings scale with the actual center lattice, whereas Md rings
+  // remain local to the intact cuboctahedra during the crossfade.
+  expanded.forEach(r=>{r.anchor.copy(r.offset);r.offset.set(0,0,0);});
+  return {centers,md,expanded,dockingDistance,contacts:contacts.length,mdFaces:facesSeen.size,junctionTriangles,pairConnections};
+}
+function makeBuildCircleBatch(rings,segments){
+  const geometry=new THREE.InstancedBufferGeometry(),positions=[],arcs=[],indices=[];
+  for(let k=0;k<segments;k++){
+    const base=positions.length/3,lo=k/segments,hi=(k+1)/segments;
+    positions.push(-1,0,0,1,0,0,-1,1,0,1,1,0);
+    for(let j=0;j<4;j++)arcs.push(lo,hi);
+    indices.push(base,base+2,base+1,base+2,base+3,base+1);
+  }
+  geometry.setIndex(indices);
+  geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+  geometry.setAttribute('arcPair',new THREE.Float32BufferAttribute(arcs,2));
+  const vectors=(key)=>new THREE.InstancedBufferAttribute(Float32Array.from(rings.flatMap(r=>r[key].toArray())),3);
+  geometry.setAttribute('circleAnchor',vectors('anchor'));
+  geometry.setAttribute('circleOffset',vectors('offset'));
+  geometry.setAttribute('circleU',vectors('u'));
+  geometry.setAttribute('circleV',vectors('v'));
+  geometry.setAttribute('circleRadius',new THREE.InstancedBufferAttribute(Float32Array.from(rings.map(r=>r.radius)),1));
+  geometry.setAttribute('circleRole',new THREE.InstancedBufferAttribute(Float32Array.from(rings.map(r=>r.role)),1));
+  geometry.instanceCount=rings.length;
+  const material=new THREE.ShaderMaterial({
+    uniforms:{
+      resolution:auxCIResolution,pixelRatio:auxCIPixelRatio,nearPlane:auxCINearPlane,ciThickness:globalCIWidthUniform,
+      centerScale:{value:1},radiusScale:{value:1},phase:{value:0},visibility:{value:1},
+      intraColor:{value:new THREE.Color(0xffffff)},commonColor:{value:new THREE.Color(0x006dff).convertSRGBToLinear()},
+      intraWidth:{value:1.2},commonWidth:{value:1.5}
+    },
+    vertexShader:`
+      uniform vec2 resolution;
+      uniform float pixelRatio,nearPlane,ciThickness,centerScale,radiusScale,intraWidth,commonWidth;
+      attribute vec2 arcPair;
+      attribute vec3 circleAnchor,circleOffset,circleU,circleV;
+      attribute float circleRadius,circleRole;
+      varying float vAcross,vArc,vRole,vDiscard;
+      vec3 pointAt(float t){
+        float angle=t*6.28318530718;
+        return circleAnchor*centerScale+circleOffset+circleRadius*radiusScale*(cos(angle)*circleU+sin(angle)*circleV);
+      }
+      void main(){
+        vec4 av=modelViewMatrix*vec4(pointAt(arcPair.x),1.),bv=modelViewMatrix*vec4(pointAt(arcPair.y),1.);
+        float ta=arcPair.x,tb=arcPair.y;vDiscard=0.;
+        bool ab=av.z>-nearPlane,bb=bv.z>-nearPlane;
+        if(ab&&bb){vDiscard=1.;av=vec4(0.,0.,-nearPlane,1.);bv=av;}
+        else if(ab){float f=clamp((-nearPlane-av.z)/(bv.z-av.z),0.,1.);av=mix(av,bv,f);ta=mix(ta,tb,f);}
+        else if(bb){float f=clamp((-nearPlane-bv.z)/(av.z-bv.z),0.,1.);bv=mix(bv,av,f);tb=mix(tb,ta,f);}
+        vec4 ac=projectionMatrix*av,bc=projectionMatrix*bv;
+        vec2 an=ac.xy/ac.w,bn=bc.xy/bc.w;
+        vec2 delta=(bn-an)*resolution,dir=delta/max(length(delta),0.0001);
+        vec2 norm=vec2(-dir.y,dir.x);
+        bool endPoint=position.y>0.5;
+        vec4 clip=endPoint?bc:ac;vec2 ndc=endPoint?bn:an;
+        float width=mix(intraWidth,commonWidth,circleRole)*ciThickness*pixelRatio;
+        ndc+=(norm*position.x+dir*(endPoint?.22:-.22))*width/resolution;
+        clip.xy=ndc*clip.w;vAcross=position.x;vArc=endPoint?tb:ta;vRole=circleRole;gl_Position=clip;
+      }`,
+    fragmentShader:`
+      uniform float phase,visibility;
+      uniform vec3 intraColor,commonColor;
+      varying float vAcross,vArc,vRole,vDiscard;
+      void main(){
+        if(vDiscard>0.5)discard;
+        float coverage=1.-smoothstep(.38,1.,abs(vAcross));
+        float pattern=fract(vArc*mix(28.,32.,vRole)+phase*mix(-1.,1.,vRole));
+        float dash=1.-smoothstep(.74,.79,pattern);
+        float alpha=visibility*coverage*(.11+.84*dash);
+        if(alpha<.005)discard;
+        gl_FragColor=vec4(mix(intraColor,commonColor,vRole),alpha);
+        #include <tonemapping_fragment>
+        #include <encodings_fragment>
+      }`,
+    transparent:true,depthWrite:false,depthTest:true
+  });
+  const mesh=new THREE.Mesh(geometry,material);mesh.frustumCulled=false;mesh.raycast=()=>{};return mesh;
+}
+function rebuildBuildInteractionScene(){
+  const data=makeBuildInteractionDescriptors(currentMeronCount,currentDistance);
+  const root=new THREE.Group();root.name='Build participating CI';
+  const segments=currentMeronCount>153?48:currentMeronCount>69?64:96;
+  const mdMesh=makeBuildCircleBatch(data.md,segments),expandedMesh=makeBuildCircleBatch(data.expanded,segments);
+  root.add(mdMesh,expandedMesh);universeGroup.add(root);
+  const box=new THREE.Box3().setFromPoints(data.centers),compactCenter=box.getCenter(new THREE.Vector3());
+  const compactRadius=Math.max(currentDistance,...data.centers.map(p=>p.distanceTo(compactCenter)));
+  const maxExpandedRadius=Math.max(0,...data.expanded.map(r=>r.anchor.distanceTo(compactCenter)+r.radius));
+  buildInteractionScene={...data,root,mdMesh,expandedMesh,compactCenter,compactRadius,maxExpandedRadius};
+  applyBuildInteractionGeometry(buildInteractionProgress);
+  applyBuildInteractionVisibility();
+  syncBuildInteractionUI();
+}
+function buildInteractionScale(progress=buildInteractionProgress){
+  const d=buildInteractionScene?.dockingDistance||currentDistance*Math.sqrt(8/3);
+  return 1+buildGapAt(progress)/Math.max(d,1e-6);
+}
+function applyBuildInteractionGeometry(progress){
+  buildInteractionProgress=THREE.MathUtils.clamp(progress,0,2);
+  currentInterMeronDist=buildDistanceAt(buildInteractionProgress);
+  const v=document.getElementById('interMeronDistVal'),slider=document.getElementById('interMeronDist');
+  if(v)v.textContent=currentInterMeronDist.toFixed(1);if(slider)slider.value=String(currentInterMeronDist);
+  const data=buildInteractionScene;if(!data)return;
+  const p=buildInteractionProgress,scale=buildInteractionScale(p);
+  meronGroups.forEach((g,i)=>g.position.copy(data.centers[i]).multiplyScalar(scale));
+  const mix=THREE.MathUtils.smoothstep(p,0,1),fade=1-mix;
+  const density=Math.max(.45,1-Math.log2(Math.max(1,currentMeronCount))/16);
+  const md=data.mdMesh.material.uniforms,ex=data.expandedMesh.material.uniforms;
+  md.centerScale.value=scale;md.radiusScale.value=1;md.visibility.value=fade*density;
+  ex.centerScale.value=scale;ex.radiusScale.value=scale;ex.visibility.value=mix*density;
+  data.mdMesh.visible=fade>.002;data.expandedMesh.visible=mix>.002&&data.expanded.length>0;
+  const from=p<1?'md':'mod',to=p<1?'mod':'exd',t=p<1?p:p-1;
+  for(const [role,key] of [['intra','intraColor'],['common','commonColor']]){
+    ex[key].value.set(RI_DISTANCE_COLORS[from][role]).lerp(new THREE.Color(RI_DISTANCE_COLORS[to][role]),t).convertSRGBToLinear();
+  }
+  const base=3.7;
+  md.intraWidth.value=base*CI_WIDTH_SCALE[0];md.commonWidth.value=base*CI_WIDTH_SCALE[1];
+  const k=p<1?0:2;
+  ex.intraWidth.value=base*THREE.MathUtils.lerp(CI_WIDTH_SCALE[k],CI_WIDTH_SCALE[k+2],t);
+  ex.commonWidth.value=base*THREE.MathUtils.lerp(CI_WIDTH_SCALE[k+1],CI_WIDTH_SCALE[k+3],t);
+  if(p>=1){
+    ex.intraWidth.value=base*THREE.MathUtils.lerp(CI_WIDTH_SCALE[2],CI_WIDTH_SCALE[4],t);
+    ex.commonWidth.value=base*THREE.MathUtils.lerp(CI_WIDTH_SCALE[3],CI_WIDTH_SCALE[5],t);
+  }
+}
+function applyBuildInteractionVisibility(){
+  if(!buildInteractionActive)return;
+  meronGroups.forEach(g=>{g.visible=buildInteractionStructures;});
+  if(buildInteractionScene)buildInteractionScene.root.visible=true;
+  const button=document.getElementById('topStructuresToggle');
+  button.textContent=buildInteractionStructures?'Hide Structures':'Show Structures';
+  button.classList.toggle('off',!buildInteractionStructures);button.setAttribute('aria-pressed',String(buildInteractionStructures));
+}
+function getBuildInteractionCameraPose(progress=buildInteractionProgress){
+  const data=buildInteractionScene;if(!data)return null;
+  const scale=buildInteractionScale(progress),center=data.compactCenter.clone().multiplyScalar(scale);
+  universeGroup.updateMatrixWorld(true);center.applyMatrix4(universeGroup.matrixWorld);
+  const radius=Math.max(data.compactRadius*scale+currentDistance*1.8,progress>.01?data.maxExpandedRadius*scale:0);
+  const halfV=THREE.MathUtils.degToRad(camera.fov)/2;
+  const halfFit=Math.min(halfV,Math.atan(Math.tan(halfV)*Math.max(.2,camera.aspect)));
+  const dist=Math.max(10,radius/Math.sin(halfFit)*1.12);
+  const dir=camera.position.clone().sub(controls.target).normalize();if(!dir.lengthSq())dir.set(1,-1,.75).normalize();
+  camera.far=Math.max(10000,dist+radius*4);camera.updateProjectionMatrix();controls.maxDistance=Math.max(8000,dist*3);
+  return {target:center,position:center.clone().addScaledVector(dir,dist),distance:dist};
+}
+function fitBuildInteractionCamera(){
+  if(!buildInteractionActive){fitCameraToCurrentStructure();return;}
+  const pose=getBuildInteractionCameraPose();if(!pose)return;
+  controls.target.copy(pose.target);camera.position.copy(pose.position);controls.update();
+}
+function syncBuildInteractionUI(){
+  const tab=buildInteractionTab,normal=!['forces','magnet-gravity','body-editor','metalpha-assembly','compalpha-lab','compare'].includes(tab)&&!window.metalphaAssembly?.active&&!window.compalphaLab?.active;
+  const top=normal&&(tab==='build'||buildInteractionActive);
+  document.body.classList.toggle('builder-build-distances',top);
+  const participating=document.getElementById('buildCIParticipating'),manual=document.getElementById('buildCIManual'),cycle=document.getElementById('buildCICycle');
+  if(!participating||!manual||!cycle)return;
+  participating.classList.toggle('active',buildInteractionActive);participating.setAttribute('aria-pressed',String(buildInteractionActive));
+  manual.classList.toggle('active',!buildInteractionActive);manual.setAttribute('aria-pressed',String(!buildInteractionActive));
+  cycle.disabled=currentMeronCount<2;cycle.textContent=buildInteractionAuto?'Stop cycle':'Auto cycle';cycle.classList.toggle('active',buildInteractionAuto);cycle.setAttribute('aria-pressed',String(buildInteractionAuto));
+  const card=document.getElementById('buildManualCICard');if(card)card.hidden=buildInteractionActive;
+  const status=document.getElementById('buildCIStatus'),data=buildInteractionScene;
+  if(buildInteractionActive&&data){
+    const stage=buildInteractionStage;
+    status.textContent=currentMeronCount+' Metalphas · '+(stage==='md'?data.mdFaces+' unique triangular faces · '+data.md.length+' CI':data.contacts+' docking contacts · '+data.junctionTriangles+' triangular diagrams · '+data.pairConnections+' pair diagrams · '+data.expanded.length+' CI')+(buildInteractionAuto?' · Auto compression / expansion':'');
+  }else status.textContent='Choose Md, Mod or Exd above to display the participating circles for the selected Meron.';
+  const topButton=document.getElementById('topStructuresToggle');
+  if(tab==='forces'){
+    document.querySelectorAll('[data-distance-stage]').forEach(b=>b.disabled=false);topButton.disabled=false;
+    updateRIDistancePresentation();return;
+  }
+  document.querySelectorAll('[data-distance-stage]').forEach(b=>{
+    const selected=buildInteractionActive&&b.dataset.distanceStage===buildInteractionStage;
+    b.classList.toggle('active',selected);b.setAttribute('aria-pressed',String(selected));
+    b.disabled=currentMeronCount===1&&b.dataset.distanceStage!=='md';
+  });
+  topButton.disabled=!buildInteractionActive;
+  if(buildInteractionActive)applyBuildInteractionVisibility();
+  else {topButton.textContent='Hide Structures';topButton.classList.remove('off');topButton.setAttribute('aria-pressed','false');}
+}
+function enableBuildInteraction(){
+  if(buildInteractionActive)return;
+  stopOpeningCameraSequence();
+  if(zoomAnimationFrame){cancelAnimationFrame(zoomAnimationFrame);zoomAnimationFrame=null;}
+  if(pairMode)exitPairMode();if(comparisonMode)exitComparisonMode();
+  if(fiveMeronRIDistanceAnimation){cancelAnimationFrame(fiveMeronRIDistanceAnimation);fiveMeronRIDistanceAnimation=null;}
+  triadSeparationAnimation=null;
+  buildInteractionSaved={gap:fiveMeronRIDistanceMode?0:currentInterMeronDist,dance:danceEnabled,ri:fiveMeronRIDistanceMode?false:riRunning,triad:fiveMeronRIDistanceMode?0:triadSeparationAmount,separated:fiveMeronRIDistanceMode?false:triadsSeparated,force:fiveMeronRIDistanceMode?false:forceATPresentation,at:atStructuresVisible,triads:metalphaTriadVisible.slice()};
+  fiveMeronRIDistanceMode=false;fiveMeronMetalphasVisible=true;
+  buildInteractionActive=true;buildInteractionStage='md';buildInteractionProgress=0;
+  buildInteractionStructures=true;buildInteractionAuto=false;buildInteractionTransition=null;
+  currentInterMeronDist=IC_DIAMETERS[1];triadSeparationAmount=0;triadsSeparated=false;riRunning=false;forceATPresentation=false;
+  danceEnabled=false;document.getElementById('danceEnabled').checked=false;
+  metalphaTriadVisible=[true,true,true,true];atStructuresVisible=true;
+  buildUniverse();syncMeronCountUI();syncPairUI();syncBuildInteractionUI();fitBuildInteractionCamera();
+}
+function disableBuildInteraction(restore=true){
+  if(!buildInteractionActive)return;
+  buildInteractionActive=false;buildInteractionAuto=false;buildInteractionTransition=null;buildInteractionNextAt=0;
+  const saved=buildInteractionSaved;buildInteractionSaved=null;
+  if(saved){
+    currentInterMeronDist=restore?saved.gap:currentInterMeronDist;
+    triadSeparationAmount=restore?saved.triad:0;triadsSeparated=restore&&saved.separated;
+    riRunning=restore&&saved.ri;forceATPresentation=restore&&saved.force;atStructuresVisible=saved.at;
+    metalphaTriadVisible=saved.triads;danceEnabled=restore&&saved.dance&&currentMeronCount===1;
+  }
+  document.getElementById('danceEnabled').checked=danceEnabled;
+  buildUniverse();syncMeronCountUI();syncPairUI();syncBuildInteractionUI();if(restore)fitCameraToCurrentStructure();
+}
+function selectBuildInteractionStage(stage,animate=true,manual=true){
+  const index={md:0,mod:1,exd:2}[stage];if(index===undefined)return;
+  if(currentMeronCount===1&&index>0)return;
+  if(manual)buildInteractionAuto=false;
+  enableBuildInteraction();
+  buildInteractionStage=stage;buildInteractionTransition=null;
+  const from=buildInteractionProgress;
+  if(!animate||Math.abs(from-index)<1e-6){applyBuildInteractionGeometry(index);fitBuildInteractionCamera();buildInteractionNextAt=performance.now()+2200;}
+  else buildInteractionTransition={from,to:index,start:performance.now(),duration:1550+500*Math.abs(index-from)};
+  syncBuildInteractionUI();
+}
+function toggleBuildInteractionCycle(){
+  if(buildInteractionAuto){buildInteractionAuto=false;syncBuildInteractionUI();return;}
+  if(currentMeronCount<2)return;
+  enableBuildInteraction();buildInteractionAuto=true;buildInteractionDirection=-1;
+  selectBuildInteractionStage('exd',true,false);syncBuildInteractionUI();
+}
+function advanceBuildInteraction(now){
+  if(!buildInteractionActive||!buildInteractionScene)return;
+  // Suspend automatic movement while exploring another simulator or comparison.
+  const inactive=magnetGravity.active||window.metalphaAssembly?.active||window.compalphaLab?.active||window.meronicBodyEditor?.active||comparisonMode;
+  const data=buildInteractionScene, elapsed=data.lastFrame===undefined?0:Math.max(0,now-data.lastFrame);data.lastFrame=now;
+  if(inactive){if(buildInteractionTransition)buildInteractionTransition.start+=elapsed;buildInteractionNextAt+=elapsed;return;}
+  const phase=(now*.001*.6)%1;
+  data.mdMesh.material.uniforms.phase.value=phase;data.expandedMesh.material.uniforms.phase.value=phase;
+  if(buildInteractionTransition){
+    const a=buildInteractionTransition,t=THREE.MathUtils.clamp((now-a.start)/a.duration,0,1),ease=t*t*(3-2*t);
+    applyBuildInteractionGeometry(THREE.MathUtils.lerp(a.from,a.to,ease));
+    fitBuildInteractionCamera();
+    if(t>=1){buildInteractionTransition=null;buildInteractionNextAt=now+2200;syncBuildInteractionUI();}
+  }else if(buildInteractionAuto&&now>=buildInteractionNextAt){
+    const index={md:0,mod:1,exd:2}[buildInteractionStage];
+    if(index===0)buildInteractionDirection=1;if(index===2)buildInteractionDirection=-1;
+    const next=THREE.MathUtils.clamp(index+buildInteractionDirection,0,2);
+    selectBuildInteractionStage(['md','mod','exd'][next],true,false);
+  }
+}
+
 function returnToMeronMode() {
+  if(buildInteractionActive){syncBuildInteractionUI();fitBuildInteractionCamera();return;}
   if (pairMode) exitPairMode();
   if (comparisonMode) exitComparisonMode();
   const restoreCount = fiveMeronRIDistanceMode ? meronModeRestoreCount : currentMeronCount;
@@ -6525,6 +6887,7 @@ function returnToMeronMode() {
 }
 
 function selectMetalpha() {
+  if(buildInteractionActive)disableBuildInteraction(true);
   fiveMeronRIDistanceMode = false;
   fiveMeronMetalphasVisible = true;
   if(pairMode) exitPairMode();
@@ -6592,9 +6955,11 @@ function createMeronCountUI() {
     label.innerHTML = `<input type="radio" name="meronCount" value="${i}" class="sr-only">${i}`;
     label.addEventListener('click', () => {
       if(pairMode) exitPairMode();
+      if(fiveMeronRIDistanceMode){if(fiveMeronRIDistanceAnimation)cancelAnimationFrame(fiveMeronRIDistanceAnimation);fiveMeronRIDistanceAnimation=null;triadSeparationAnimation=null;triadSeparationAmount=0;triadsSeparated=false;currentInterMeronDist=0;riRunning=false;}
       fiveMeronRIDistanceMode = false;
       fiveMeronMetalphasVisible = true;
       currentMeronCount = i;
+      if(buildInteractionActive){buildInteractionTransition=null;if(i===1){buildInteractionStage='md';buildInteractionAuto=false;}buildInteractionProgress={md:0,mod:1,exd:2}[buildInteractionStage];currentInterMeronDist=buildDistanceAt(buildInteractionProgress);buildInteractionNextAt=performance.now()+1800;}
       document.querySelectorAll('#meronCountContainer .chip').forEach(c => c.classList.remove('active'));
       label.classList.add('active');
       updateMeronInfo(i);
@@ -6610,7 +6975,9 @@ function createMeronCountUI() {
       }
       buildUniverse();
       syncPairUI();
-      if (i > 69) fitCameraToCurrentStructure();
+      if(buildInteractionActive) fitBuildInteractionCamera();
+      else if (i > 69) fitCameraToCurrentStructure();
+      syncBuildInteractionUI();
       if (comparisonMode) rebuildComparisonWorkspace();
     });
     container.appendChild(label);
@@ -7165,6 +7532,7 @@ function animateToPairMode(newModeName){
   pairTransitionAnimation={raf: requestAnimationFrame(step)};
 }
 function enterPairMode(name){
+  if(buildInteractionActive)disableBuildInteraction(true);
   if(!PAIR_MODES[name])return;
   // Usa transição suave em vez de salto abrupto
   animateToPairMode(name);
@@ -7188,9 +7556,14 @@ document.getElementById('pairFocus').addEventListener('click',()=>fitPairCamera(
 // Initialization
 createMeronCountUI();
 setupMetalphaControls();
+document.getElementById('buildCIParticipating').onclick=()=>{if(!buildInteractionActive)selectBuildInteractionStage('md',true,true);};
+document.getElementById('buildCIManual').onclick=()=>disableBuildInteraction(true);
+document.getElementById('buildCICycle').onclick=toggleBuildInteractionCycle;
+document.getElementById('buildCIFit').onclick=fitBuildInteractionCamera;
 
 syncMeronCountUI();
 buildUniverse();
+syncBuildInteractionUI();
 
 // Removed the setTimeout block that was setting meronCount to 21.
 
@@ -7209,10 +7582,12 @@ document.getElementById('rotateSpeed').addEventListener('input', e => {
 });
 
 document.getElementById('interMeronDist').addEventListener('input', e => {
+  const requestedGap = parseFloat(e.target.value);
+  if(buildInteractionActive)disableBuildInteraction(false);
   fiveMeronRIDistanceMode = false;
   fiveMeronMetalphasVisible = true;
   if(pairTransitionAnimation){cancelAnimationFrame(pairTransitionAnimation.raf);pairTransitionAnimation=null;}
-  currentInterMeronDist = parseFloat(e.target.value);
+  currentInterMeronDist = requestedGap;
   document.getElementById('interMeronDistVal').textContent = currentInterMeronDist.toFixed(1);
   setupSpatialDocking();
   updateLocalGeometries();
@@ -7225,13 +7600,15 @@ document.getElementById('interMeronDist').addEventListener('input', e => {
 
 document.querySelectorAll('[data-distance-stage]').forEach(button => {
   button.addEventListener('click', () => {
-    activateFiveMeronRIDistance(button.dataset.distanceStage, true);
+    if(buildInteractionTab==='forces')activateFiveMeronRIDistance(button.dataset.distanceStage,true);
+    else selectBuildInteractionStage(button.dataset.distanceStage,true,true);
     syncForceControls();
   });
 });
 
 document.getElementById('topStructuresToggle').addEventListener('click', () => {
-  document.getElementById('toggleFiveMetalphasBtn')?.click();
+  if(buildInteractionActive){buildInteractionStructures=!buildInteractionStructures;applyBuildInteractionVisibility();syncBuildInteractionUI();}
+  else if(buildInteractionTab==='forces')document.getElementById('toggleFiveMetalphasBtn')?.click();
 });
 
 document.getElementById('faceOpacity').addEventListener('input', e => { updateFaceOpacity(e.target.value); });
@@ -8962,6 +9339,7 @@ function animate(now = performance.now()){
   metalphaAssembly.frame(now);
   compalphaLab.frame(now);
   updateMagnetGravityFrame(now);
+  advanceBuildInteraction(now);
   if (magnetGravity.active) {
     const elapsed=Math.min(100,Math.max(0,now-(magnetGravity.lastOrbitTime ?? now)));
     magnetGravity.lastOrbitTime=now;
