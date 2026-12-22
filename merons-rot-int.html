@@ -5051,6 +5051,76 @@ function appendFoundationGeneration(
   return { connectorIndices, branchIndices };
 }
 
+
+// Reorder only the addition sequence; the canonical growth generator
+// continues to determine every center, orientation and shared connector.
+// Keep the first nine entries for the stable-isomer seed indices.
+// Within each existing sub-layer, minimize the variance in the four
+// tetrahedral branch loads, then the squared centroid displacement.
+// Shared boundary units contribute fractionally to their adjacent branches.
+function balanceMeronGrowthPlan(plan, states) {
+  const ordered = [], oldToNew = new Map();
+  const rootDirections=states.slice(1,5).map(state=>state.position.clone().normalize());
+  const centerSum=new THREE.Vector3();
+  const append=index=>{
+    const entry=plan[index];
+    if(entry && !oldToNew.has(entry.p))throw new Error('Growth parent missing for '+index);
+    oldToNew.set(index,ordered.length);
+    ordered.push(entry?{...entry,p:oldToNew.get(entry.p)}:null);
+    centerSum.add(states[index].position);
+  };
+  for(let i=0;i<9;i++)append(i);
+  const ends=[21,33,69,93,153,195,303];
+  let start=9;
+  for(const end of ends){
+    const loads=[0,0,0,0],frontier=[];
+    for(let index=start;index<end;index++){
+      const position=states[index].position;
+      const scores=rootDirections.map(root=>root.dot(position));
+      const maximum=Math.max(...scores);
+      const sectors=scores.map((score,branch)=>maximum-score<1e-6?branch:-1).filter(branch=>branch>=0);
+      frontier.push({index,position,sectors});
+    }
+    while(frontier.length){
+      let best=null,bestLoad=Infinity,bestOffset=Infinity,bestNext=Infinity;
+      // Where candidates are equally balanced now, prefer one whose next
+      // eligible addition best cancels the displacement (e.g. antipodal pairs).
+      function nextOffset(candidate){
+        const nextLoads=loads.map((load,i)=>load+(candidate.sectors.includes(i)?1/candidate.sectors.length:0));
+        const nextSum=centerSum.clone().add(candidate.position);
+        let minLoad=Infinity,minOffset=Infinity;
+        for(const next of frontier){
+          if(next===candidate||(!oldToNew.has(plan[next.index].p)&&plan[next.index].p!==candidate.index))continue;
+          const score=nextLoads.reduce((sum,load,i)=>sum+(load+(next.sectors.includes(i)?1/next.sectors.length:0))**2,0);
+          const offset=nextSum.clone().add(next.position).lengthSq();
+          if(score<minLoad-1e-8||(Math.abs(score-minLoad)<=1e-8&&offset<minOffset)){minLoad=score;minOffset=offset;}
+        }
+        return minOffset;
+      }
+      for(const candidate of frontier){
+        if(!oldToNew.has(plan[candidate.index].p))continue;
+        const weight=1/candidate.sectors.length;
+        const loadScore=loads.reduce((sum,load,i)=>sum+(load+(candidate.sectors.includes(i)?weight:0))**2,0);
+        const offset=centerSum.clone().add(candidate.position).lengthSq();
+        if(loadScore<bestLoad-1e-8 || (Math.abs(loadScore-bestLoad)<=1e-8 && offset<bestOffset-1e-8)){
+          best=candidate;bestLoad=loadScore;bestOffset=offset;bestNext=nextOffset(candidate);
+        }else if(Math.abs(loadScore-bestLoad)<=1e-8&&Math.abs(offset-bestOffset)<=1e-8){
+          const lookahead=nextOffset(candidate);
+          if(lookahead<bestNext-1e-8||((lookahead===bestNext||Math.abs(lookahead-bestNext)<=1e-8)&&candidate.index<best.index)){
+            best=candidate;bestLoad=loadScore;bestOffset=offset;bestNext=lookahead;
+          }
+        }
+      }
+      if(!best)throw new Error('No connected candidate in growth layer '+end);
+      append(best.index);
+      best.sectors.forEach(branch=>loads[branch]+=1/best.sectors.length);
+      frontier.splice(frontier.indexOf(best),1);
+    }
+    start=end;
+  }
+  return ordered;
+}
+
 function createMeronGrowthPlan(limit) {
   // 1F–4F: preserve the approved Metalpha-to-Nonahexacontalpha structure.
   const legacyPairs = [
@@ -5115,7 +5185,7 @@ function createMeronGrowthPlan(limit) {
   if (plan.length !== 303) {
     throw new Error(`The Meron 303 plan ended at ${plan.length}.`);
   }
-  return plan.slice(0, limit);
+  return balanceMeronGrowthPlan(plan, states).slice(0, limit);
 }
 
 const MERON_GROWTH = createMeronGrowthPlan(MAX_MERON_COUNT);
