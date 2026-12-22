@@ -882,7 +882,72 @@ body.pair-mode.magnet-gravity-active #panel:not(.minimized) { top:16px!important
   #panel-compalpha-lab select.force-action{background:#121c30;color:#dbe6ff}
   body.compalpha-lab-active #pairNotes,body.compalpha-lab-active #triadDistanceLabel,body.compalpha-lab-active #presentationContextMenu{display:none!important}
   body.pair-mode.compalpha-lab-active #panel:not(.minimized){max-height:calc(100dvh - 32px)}
-</style></head>
+</style>
+
+<style>
+/* Panel hierarchy: the same controls remain available, with a dedicated
+   workspace and compact mass navigation instead of competing overlays. */
+#panel .panel-tabs{display:flex;flex-direction:column;gap:6px;padding:8px 10px}
+#panel .panel-tabs[hidden],#sharedMeronCard[hidden],#localDistanceControls[hidden]{display:none!important}
+.panel-nav-group{min-width:0}
+.panel-nav-label{color:#8d9bb7;font-size:10px;font-weight:650;margin:0 2px 3px;line-height:1.1}
+.panel-nav-row{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:4px}
+#panel .panel-tab{font-size:11px;min-height:29px;padding:6px 3px;color:#b3c3d9;border-color:#253449;background:rgba(16,26,39,.6)}
+#panel .panel-tab.active{border-color:#69d7f3;background:#193a4b;color:#f0f9ff}
+#panel .panel-tab:focus-visible,.mass-stepper button:focus-visible,.mass-stepper input:focus-visible{outline:2px solid #69d7f3;outline-offset:1px}
+#panel .panel-inner{padding-top:10px}
+#sharedMeronCard .sec-title{display:block}
+.mass-stepper{display:grid;grid-template-columns:38px minmax(0,1fr) 38px;gap:6px;margin:7px 0 9px}
+.mass-stepper button,.mass-stepper input{width:100%;min-width:0;min-height:36px;border:1px solid #3c5870;border-radius:9px;background:#111f32;color:#e5edff;font:700 16px "Instrument Sans",system-ui,sans-serif;text-align:center}
+.mass-stepper input{font-variant-numeric:tabular-nums;appearance:textfield;-moz-appearance:textfield}
+.mass-stepper input::-webkit-inner-spin-button,.mass-stepper input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+.mass-stepper button:disabled{opacity:.35;cursor:default}
+.mass-stepper button:not(:disabled):hover{border-color:#69d7f3;background:#1c3948}
+.local-distance-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+.local-distance-row .distance-stage.active{border-color:#69d7f3;background:#1c3e51;color:#fff}
+.local-distance-row .distance-stage:disabled,#localStructuresToggle:disabled{opacity:.36;cursor:default}
+.comparison-help summary{cursor:pointer;color:#c5d5e9;font-weight:700;font-size:12px}
+.comparison-help[open] summary{margin-bottom:10px}
+#panel .comparison-back{display:none;margin:0 0 10px;width:100%}
+body.comparison-mode #panel .comparison-back{display:block}
+body.comparison-mode [data-single-view-only],body.comparison-mode #triadDistanceLabel,body.comparison-mode #pairNotes,body.comparison-mode #presentationContextMenu{display:none!important}
+body.has-local-distances:not(.panel-edge-hidden):not(.pair-panel-minimized) #triadDistanceLabel{display:none}
+body.comparison-mode .global-ci-width{display:none}
+@media(max-width:760px){body.comparison-mode #panel:not(.minimized){max-height:66dvh}}
+body.pair-mode #sharedMeronCard{display:none!important}
+body.pair-mode #panel-build>.control-card:first-child{display:block}
+#panel.minimized .panel-tabs{display:none!important}
+/* Match the DOM grid to the rendered scissor viewports, with a toolbar
+   band above the labels and a reserved area for the pinned panel. */
+#comparisonOverlay{left:0;right:0;top:0;bottom:0;--comparison-toolbar-height:56px}
+body.comparison-mode:not(.panel-edge-hidden):not(.pair-panel-minimized) #comparisonOverlay{left:336px}
+#comparisonOverlay .comparison-grid{inset:var(--comparison-toolbar-height) 0 0}
+#comparisonOverlay .comparison-grid[data-layout="one"]{grid-template-columns:1fr;grid-template-rows:1fr}
+#comparisonOverlay .comparison-grid[data-layout="one"] .comparison-cell:nth-child(n+2),#comparisonOverlay .comparison-grid[data-layout="one"] .comparison-resize-handle{display:none}
+#comparisonOverlay .comparison-grid[data-layout="two-columns"]{grid-template-rows:1fr}
+#comparisonOverlay .comparison-grid[data-layout="two-columns"] .comparison-resize-handle{top:50%}
+#comparisonOverlay .comparison-grid[data-layout="two-rows"]{grid-template-columns:1fr}
+#comparisonOverlay .comparison-grid[data-layout="two-rows"] .comparison-resize-handle{left:50%}
+#comparisonOverlay .comparison-grid:is([data-layout="two-columns"],[data-layout="two-rows"]) .comparison-cell:nth-child(n+3){display:none}
+#comparisonOverlay .comparison-grid[data-layout="three"] .comparison-cell:nth-child(3){grid-column:1 / -1}
+#comparisonOverlay .comparison-grid[data-layout="three"] .comparison-cell:nth-child(4){display:none}
+#comparisonOverlay .comparison-toolbar{top:7px;bottom:auto;left:8px;right:8px;max-width:none;transform:none;justify-content:flex-end;padding:5px;gap:5px}
+#comparisonOverlay .comparison-toolbar-status{display:block;flex:1 1 auto}
+#comparisonOverlay .comparison-toolbar button{white-space:nowrap;padding:7px 8px}
+body.panel-edge-hidden #comparisonOverlay .comparison-toolbar{left:140px}
+body.pair-panel-minimized #comparisonOverlay .comparison-toolbar{left:76px}
+#comparisonOverlay .comparison-cell-header{max-width:calc(100% - 16px);top:8px;left:8px;right:auto;padding:5px 7px}
+#comparisonOverlay .comparison-cell:nth-child(even) .comparison-cell-header{right:8px;left:auto}
+@media(max-width:1050px){#comparisonOverlay .comparison-toolbar-status{display:none}}
+@media(max-width:760px){
+ body.comparison-mode #comparisonOverlay{left:0!important;--comparison-toolbar-height:106px}
+ #comparisonOverlay .comparison-toolbar,body.panel-edge-hidden #comparisonOverlay .comparison-toolbar,body.pair-panel-minimized #comparisonOverlay .comparison-toolbar{top:56px;left:8px;right:8px;justify-content:center}
+ #comparisonOverlay .comparison-toolbar button{font-size:10px;padding:7px 6px}
+ #panel:not(.minimized){max-height:calc(100dvh - 24px)}
+ .panel-nav-label{font-size:10px}
+}
+</style>
+</head>
 <body data-tuidg-simulator="builder">
 <div id="canvas-wrap"></div>
 <div id="triadDistanceLabel" aria-label="Rotating Interaction distance">
@@ -897,7 +962,6 @@ body.pair-mode.magnet-gravity-active #panel:not(.minimized) { top:16px!important
     <article class="comparison-cell" data-comparison-cell="1"><div class="comparison-cell-header"><div class="comparison-cell-title">Stable Isomer B</div><div class="comparison-cell-meta">Waiting for structure</div></div></article>
     <article class="comparison-cell" data-comparison-cell="2"><div class="comparison-cell-header"><div class="comparison-cell-title">Stable Isomer C</div><div class="comparison-cell-meta">Waiting for structure</div></div></article>
     <article class="comparison-cell" data-comparison-cell="3"><div class="comparison-cell-header"><div class="comparison-cell-title">Stable Isomer D</div><div class="comparison-cell-meta">Waiting for structure</div></div></article>
-  </div>
   <button id="comparisonResizeHandle" class="comparison-resize-handle" type="button" aria-label="Resize the four comparison viewports. Current division: 50 percent horizontally and 50 percent vertically." title="Drag in any direction to resize the four viewports. Double-click to restore equal sizes.">
     <svg viewBox="0 0 28 28" aria-hidden="true">
       <path d="M14 2v24M2 14h24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
@@ -905,6 +969,7 @@ body.pair-mode.magnet-gravity-active #panel:not(.minimized) { top:16px!important
       <rect x="10.2" y="10.2" width="7.6" height="7.6" rx="1.7" fill="#10233b" stroke="currentColor" stroke-width="1.2"/>
     </svg>
   </button>
+  </div>
   <div class="comparison-toolbar">
     <div id="comparisonToolbarStatus" class="comparison-toolbar-status">Stable Meronic Isomers</div>
     <button id="comparisonSyncQuick" type="button">Linked cameras</button>
@@ -947,27 +1012,29 @@ body.pair-mode.magnet-gravity-active #panel:not(.minimized) { top:16px!important
     <input type="range" id="globalCIWidth" min="0.8" max="1.4" step="0.05" value="0.8" autocomplete="off" aria-valuetext="0.80 times" title="Adjust CI line widths without changing their geometric diameters">
   </div>
   <nav class="panel-tabs" role="tablist" aria-label="Control categories">
-    <button class="panel-tab active" type="button" role="tab" aria-selected="true" aria-controls="panel-build" data-panel-tab="build">Build</button>
-    <button class="panel-tab" type="button" role="tab" aria-selected="false" aria-controls="panel-metalpha-assembly" data-panel-tab="metalpha-assembly">Build a Metalpha</button>
-    <button class="panel-tab" type="button" role="tab" aria-selected="false" aria-controls="panel-compalpha-lab" data-panel-tab="compalpha-lab">Assembly Lab</button>
-    <button class="panel-tab" type="button" role="tab" aria-selected="false" aria-controls="panel-forces" data-panel-tab="forces">Forces</button>
-    <button class="panel-tab" type="button" role="tab" aria-selected="false" aria-controls="panel-interaction" data-panel-tab="interaction">Interaction</button>
-    <button class="panel-tab" type="button" role="tab" aria-selected="false" aria-controls="panel-view" data-panel-tab="view">View</button>
-    <button class="panel-tab" type="button" role="tab" aria-selected="false" aria-controls="panel-compare" data-panel-tab="compare">Compare</button>
-    <button class="panel-tab" type="button" role="tab" aria-selected="false" aria-controls="panel-capture" data-panel-tab="capture">Capture</button>
-    <button class="panel-tab" type="button" role="tab" aria-selected="false" aria-controls="panel-magnet-gravity" data-panel-tab="magnet-gravity">Fields</button>
+    <div class="panel-nav-group" role="presentation"><div class="panel-nav-label" aria-hidden="true">Structures</div><div class="panel-nav-row" role="presentation"><button class="panel-tab active" type="button" role="tab" aria-selected="true" aria-controls="panel-build" data-panel-tab="build">Build</button>
+      <button class="panel-tab" type="button" role="tab" aria-selected="false" aria-controls="panel-compare" data-panel-tab="compare">Compare</button>
+      <button class="panel-tab" type="button" role="tab" aria-selected="false" aria-controls="panel-forces" data-panel-tab="forces">Forces</button></div></div>
+    <div class="panel-nav-group" role="presentation"><div class="panel-nav-label" aria-hidden="true">Experiments</div><div class="panel-nav-row" role="presentation"><button class="panel-tab" type="button" role="tab" aria-selected="false" aria-controls="panel-metalpha-assembly" data-panel-tab="metalpha-assembly">Build a Metalpha</button>
+      <button class="panel-tab" type="button" role="tab" aria-selected="false" aria-controls="panel-compalpha-lab" data-panel-tab="compalpha-lab">Assembly Lab</button>
+      <button class="panel-tab" type="button" role="tab" aria-selected="false" aria-controls="panel-interaction" data-panel-tab="interaction">Interaction</button></div></div>
+    <div class="panel-nav-group" role="presentation"><div class="panel-nav-label" aria-hidden="true">Display & capture</div><div class="panel-nav-row" role="presentation"><button class="panel-tab" type="button" role="tab" aria-selected="false" aria-controls="panel-view" data-panel-tab="view">View</button>
+      <button class="panel-tab" type="button" role="tab" aria-selected="false" aria-controls="panel-capture" data-panel-tab="capture">Capture</button></div></div>
   </nav>
 
   <div class="panel-inner">
-    <section id="panel-build" class="panel-pane active" role="tabpanel" data-panel-pane="build">
-      <div class="control-card">
-        <div class="sec-title">Metalpha Merons · Mass Number</div>
-        <details id="meronPicker" class="meron-picker" open>
-          <summary><span>Select 1–303</span><span class="meron-summary-value" id="meronCountVal">1 Meron</span></summary>
+      <div class="control-card" id="sharedMeronCard">
+        <label class="sec-title" for="meronMassInput">Meronic mass · 1–303</label>
+        <div class="mass-stepper"><button id="meronMassPrev" type="button" aria-label="Previous Meron" title="Previous Meron">−</button><input id="meronMassInput" type="number" min="1" max="303" step="1" value="1" inputmode="numeric" aria-label="Number of Metalphas"><button id="meronMassNext" type="button" aria-label="Next Meron" title="Next Meron">+</button></div>
+        <details id="meronPicker" class="meron-picker">
+          <summary><span>Browse all masses</span><span class="meron-summary-value" id="meronCountVal">1 Meron</span></summary>
           <div id="meronCountContainer" class="grid"></div>
         </details>
         <div class="meron-info" id="meronInfo">Metalpha Meron (12 Ca) – Mass 1</div>
       </div>
+<div id="localDistanceControls" class="control-card" hidden><div class="sec-title">Interaction distance</div><div class="local-distance-row" role="group" aria-label="Interaction distance"><button type="button" class="force-action distance-stage" data-distance-stage="md">Md · 1</button><button type="button" class="force-action distance-stage" data-distance-stage="mod">Mod · 24</button><button type="button" class="force-action distance-stage" data-distance-stage="exd">Exd · 96</button></div><button type="button" id="localStructuresToggle" class="force-action mt-2" style="width:100%">Hide Structures</button></div>
+    <section id="panel-build" class="panel-pane active" role="tabpanel" data-panel-pane="build">
+
 
       <div class="control-card">
         <div class="sec-title">Interaction distances</div>
@@ -1326,14 +1393,15 @@ body.pair-mode.magnet-gravity-active #panel:not(.minimized) { top:16px!important
     </section>
 
     <section id="panel-view" class="panel-pane" role="tabpanel" data-panel-pane="view" hidden>
+      <button id="comparisonBackFromView" class="force-action comparison-back" type="button">← Back to comparison</button>
       <div class="control-card">
         <div class="sec-title">Visible Elements</div>
         <div class="compact-checks">
           <label class="flex items-center gap-2.5 cursor-pointer"><input class="check" type="checkbox" id="showVectors" checked><span>Alpha Axes</span></label>
           <label class="flex items-center gap-2.5 cursor-pointer"><input class="check" type="checkbox" id="showEdges" checked><span>Edges</span></label>
-          <label class="flex items-center gap-2.5 cursor-pointer"><input class="check" type="checkbox" id="showTriades"><span>Faces (Triads)</span></label>
+          <label class="flex items-center gap-2.5 cursor-pointer" data-single-view-only><input class="check" type="checkbox" id="showTriades"><span>Faces (Triads)</span></label>
           <label class="flex items-center gap-2.5 cursor-pointer"><input class="check" type="checkbox" id="showFaces" checked><span>Translucent Faces</span></label>
-          <label class="flex items-center gap-2.5 cursor-pointer"><input class="check" type="checkbox" id="showLabels"><span>Cα Labels</span></label>
+          <label class="flex items-center gap-2.5 cursor-pointer" data-single-view-only><input class="check" type="checkbox" id="showLabels"><span>Cα Labels</span></label>
         </div>
       </div>
 
@@ -1347,24 +1415,24 @@ body.pair-mode.magnet-gravity-active #panel:not(.minimized) { top:16px!important
           <button class="cam-btn" data-cam="tras">Back</button>
           <button class="cam-btn" data-cam="esquerda">Left</button>
           <button class="cam-btn" data-cam="direita">Right</button>
-          <button id="zoomIMCExC" class="cam-btn border-[#9b3d48] bg-[#401b22] text-[#ffd7dc]">IMC → ExC</button>
+          <button id="zoomIMCExC" data-single-view-only class="cam-btn border-[#9b3d48] bg-[#401b22] text-[#ffd7dc]">IMC → ExC</button>
         </div>
       </div>
     </section>
 
     <section id="panel-compare" class="panel-pane" role="tabpanel" data-panel-pane="compare" hidden>
       <div class="control-card">
-        <div class="sec-title">Stable Isomeric Varieties</div>
-        <p class="hint">Compare up to four compact final structures with the same Meronic Mass. Open fission fragments and long transient chains are excluded.</p>
-        <button id="comparisonModeToggle" class="comparison-mode-btn primary mt-3" type="button">Open 4-View Comparison</button>
+        <div class="sec-title">Stable isomer comparison · Md</div>
+        <div id="comparisonStatus" class="comparison-status" aria-live="polite">Choose a mass to compare compact structures.</div>
+        <button id="comparisonModeToggle" class="comparison-mode-btn primary mt-2" type="button">Return to Build</button>
         <div class="comparison-mode-controls">
           <button id="comparisonSyncPanel" class="comparison-mode-btn" type="button">Linked cameras</button>
           <button id="comparisonResetPanel" class="comparison-mode-btn" type="button">Reset views</button>
         </div>
-        <div id="comparisonStatus" class="comparison-status">Select a Meron, then open the comparison workspace.</div>
+        <div class="comparison-mode-controls"><button id="comparisonSpinPanel" class="comparison-mode-btn" type="button">Pause rotation</button><button id="comparisonViewPanel" class="comparison-mode-btn" type="button">View settings</button></div>
       </div>
       <div class="control-card">
-        <div class="sec-title">Stability and Equivalence</div>
+        <details class="comparison-help"><summary>Stability and equivalence</summary>
         <div class="compact-checks" style="grid-template-columns:1fr">
           <span>✓ Same mass and Metalpha count</span>
           <span>✓ Free outward Alpha triads only</span>
@@ -1373,11 +1441,12 @@ body.pair-mode.magnet-gravity-active #panel:not(.minimized) { top:16px!important
           <span>✓ Rotations treated as equal</span>
           <span>✓ Locked chiral mirrors kept distinct</span>
         </div>
-        <p class="panel-note">Drag the central four-arrow handle to resize all four viewports; double-click it or use Reset views to restore the 50/50 layout. Masses with fewer than four stable isomers leave the remaining viewports empty. Transient chains belong to the future Fission / Relaxation mode.</p>
+        <p class="panel-note">Drag the central four-arrow handle to resize all four viewports; double-click it or use Reset views to restore the 50/50 layout. The layout automatically adapts to the number of available isomers. Transient chains belong to the future Fission / Relaxation mode.</p></details>
       </div>
     </section>
 
     <section id="panel-capture" class="panel-pane" role="tabpanel" data-panel-pane="capture" hidden>
+      <button id="comparisonBackFromCapture" class="force-action comparison-back" type="button">← Back to comparison</button>
       <div class="control-card">
         <div class="sec-title">Scene Recording</div>
         <div class="record-profile-grid">
@@ -2918,6 +2987,7 @@ function renderRecordingFrame(now = performance.now(), force = false) {
   const frameInterval = 1000 / profile.fps;
   if (!force && now - lastRecordingFrameTime < frameInterval - 1) return;
   lastRecordingFrameTime = now;
+  if(document.body.classList.contains('comparison-mode')){syncComparisonCameraState();renderComparisonWorkspace(recordingRenderer,true);renderCinematicOverlay(recordingRenderer,profile.width,profile.height);return;}
   if (recordingWideLinesSupported) ensureRecordingWideCIMeshes();
   syncRecordingCamera(profile);
 
@@ -3568,14 +3638,25 @@ function syncForceControls(force = false) {
 }
 
 function activatePanelTab(tabName) {
+  // Compare is a workspace, not a second scene which stays open over Build.
+  // DOM state is used here because the initial Build tab is activated before
+  // the comparison scene has been initialized.
+  const comparing=document.body.classList.contains('comparison-mode');
+  if(tabName==='compare'&&!comparing){enterComparisonMode();return;}
+  if(comparing&&!['compare','view','capture'].includes(tabName))exitComparisonMode();
+  if(!['forces','view','capture','compare'].includes(tabName)&&fiveMeronRIDistanceMode)returnToMeronMode();
   if (tabName !== 'compalpha-lab' && tabName !== 'capture') window.compalphaLab?.leave();
   if (tabName !== 'metalpha-assembly' && tabName !== 'capture') window.metalphaAssembly?.leave();
   if (tabName !== 'body-editor' && window.meronicBodyEditor?.active) window.meronicBodyEditor.leave();
   if (tabName === 'metalpha-assembly') window.metalphaAssembly?.enter();
   if (tabName === 'compalpha-lab') window.compalphaLab?.enter();
-  if (tabName === 'body-editor') activeBuilderMode = 'body-editor';
-  else if (activeBuilderMode === 'body-editor') activeBuilderMode = lastMeronicMode;
-  if (tabName !== 'magnet-gravity' && activeBuilderMode === 'magnet-gravity') activeBuilderMode = lastMeronicMode;
+  if(tabName==='body-editor')activeBuilderMode='body-editor';
+  else if(tabName==='magnet-gravity')activeBuilderMode='magnet-gravity';
+  else {activeBuilderMode='build';lastMeronicMode='build';}
+  document.getElementById('sharedMeronCard').hidden=!['build','compare'].includes(tabName);
+  const localDistances=['build','forces'].includes(tabName);
+  document.getElementById('localDistanceControls').hidden=!localDistances;
+  document.body.classList.toggle('has-local-distances',localDistances);
   panelTabs.forEach(tab => {
     const selected = tab.dataset.panelTab === tabName;
     tab.classList.toggle('active', selected);
@@ -3592,22 +3673,28 @@ function activatePanelTab(tabName) {
     'metalpha-assembly':'Build a Metalpha · Compalpha by Compalpha',
     'compalpha-lab':'Compalpha Assembly Lab · Free organization',
     forces:'From Meronic Interaction to Exomolecular Interaction.',
+    compare:'Compare compact Meronic structures',
+    interaction:'Cuboctahedral interaction and rotation',
+    view:'Scene appearance and camera',
+    capture:'Record the current scene',
     'magnet-gravity':'From Magnetic Field to Gravitational Field.',
     'body-editor':'Intensities of Exomolecular Interaction.'
   };
   const headingMode=(tabName==='compalpha-lab'||(tabName==='capture'&&window.compalphaLab?.active))?'compalpha-lab':
     (tabName==='metalpha-assembly'||(tabName==='capture'&&window.metalphaAssembly?.active))?'metalpha-assembly':
-    (['magnet-gravity','body-editor'].includes(tabName)?tabName:(tabName==='forces'?'forces':activeBuilderMode));
+    (document.body.classList.contains('comparison-mode')?'compare':tabName);
   panel.querySelector('.panel-subtitle').textContent=modeSubtitle[headingMode]||modeSubtitle.build;
   panel.querySelector('.panel-tabs').hidden=['magnet-gravity','body-editor'].includes(tabName);
   panelBody.scrollTop = 0;
-  document.body.classList.toggle('builder-forces-active', activeBuilderMode === 'forces' || tabName === 'forces');
+  // View and Capture are tools for the current workspace, not new scenes.
+  if(!['view','capture'].includes(tabName))buildInteractionTab=tabName;
+  else if(tabName==='view'&&['metalpha-assembly','compalpha-lab'].includes(buildInteractionTab))buildInteractionTab='build';
+  document.body.classList.toggle('builder-forces-active', buildInteractionTab==='forces'&&!document.body.classList.contains('comparison-mode'));
   document.querySelectorAll('[data-builder-mode]').forEach(button => {
     const selected = button.dataset.builderMode === activeBuilderMode;
     button.classList.toggle('active', selected);
     button.setAttribute('aria-pressed', String(selected));
   });
-  buildInteractionTab=tabName;
   if(tabName==='forces'&&buildInteractionActive)disableBuildInteraction(true);
   syncBuildInteractionUI();
   if (tabName === 'forces') syncForceControls(true);
@@ -3618,6 +3705,7 @@ document.querySelectorAll('[data-builder-mode]').forEach(button => {
   button.addEventListener('click', () => {
     const mode = button.dataset.builderMode;
     if (mode === 'build') {
+      if(document.body.classList.contains('comparison-mode'))exitComparisonMode();
       window.compalphaLab?.leave();
       window.metalphaAssembly?.leave();
       if (magnetGravity.active) setMagnetGravityMode(false);
@@ -4496,9 +4584,8 @@ function getRIDistanceVisual() {
 
 function updateRIDistancePresentation() {
   const visual = getRIDistanceVisual();
-  const label = document.getElementById('triadDistanceLabel');
-  if (label && !buildInteractionActive && buildInteractionTab==='forces') {
-    label.querySelectorAll('[data-distance-stage]').forEach(item => {
+  if (!buildInteractionActive && buildInteractionTab==='forces') {
+    document.querySelectorAll('[data-distance-stage]').forEach(item => {
       item.classList.toggle('active', item.dataset.distanceStage === visual.stage);
       item.setAttribute('aria-pressed', String(item.dataset.distanceStage === visual.stage));
     });
@@ -5564,28 +5651,12 @@ function getMeronicVarieties(count, maximumDisplayed = 4) {
 }
 
 function simulateDisplayGrowthPlan(plan) {
-  const scale = currentDistance / 110;
-  const states = [{ position: new THREE.Vector3(), quaternion: new THREE.Quaternion() }];
-  for (let index = 1; index < plan.length; index++) {
-    const entry = plan[index];
-    const parent = states[entry.p];
-    const tri = triades[entry.t];
-    const vertices = tri.indices.map(vertexIndex =>
-      basePositions[vertexIndex].clone().multiplyScalar(scale)
-    );
-    const centerLocal = vertices[0].clone().add(vertices[1]).add(vertices[2]).divideScalar(3);
-    const normalLocal = centerLocal.clone().normalize();
-    if (entry.invert) { centerLocal.negate(); normalLocal.negate(); }
-    const centerWorld = centerLocal.clone().applyQuaternion(parent.quaternion);
-    const normalWorld = normalLocal.clone().applyQuaternion(parent.quaternion);
-    const position = parent.position.clone()
-      .addScaledVector(centerWorld, 2)
-      .addScaledVector(normalWorld, currentInterMeronDist);
-    const qFlip = new THREE.Quaternion().setFromAxisAngle(normalLocal, Math.PI);
-    const quaternion = parent.quaternion.clone().multiply(qFlip);
-    states.push({ position, quaternion });
-  }
-  return states;
+  // Comparison is a compact Md catalogue, independent of the Build gap,
+  // triad separation or active Mod/Exd animation.
+  return simulateGrowthPlan(plan).map(state=>({
+    position:state.position.clone().multiplyScalar(currentDistance),
+    quaternion:state.quaternion.clone()
+  }));
 }
 
 const comparisonScene = new THREE.Scene();
@@ -5594,9 +5665,11 @@ const comparisonControls = [];
 const comparisonVariantRoots = [];
 const comparisonCells = [...document.querySelectorAll('[data-comparison-cell]')];
 const comparisonOverlay = document.getElementById('comparisonOverlay');
+const comparisonGrid=comparisonOverlay.querySelector('.comparison-grid');
 const comparisonResizeHandle = document.getElementById('comparisonResizeHandle');
 let comparisonVariants = [];
 let comparisonMode = false;
+let comparisonBuildDirty=false;
 let comparisonCamerasSynced = true;
 let comparisonActiveView = 0;
 let comparisonBuildToken = 0;
@@ -5621,18 +5694,20 @@ for (let index = 0; index < 4; index++) {
   comparisonControls.push(viewControls);
 }
 
-function getComparisonViewport(index, width, height) {
-  const leftWidth = Math.round(width * comparisonSplitX);
-  const topHeight = Math.round(height * comparisonSplitY);
-  const bottomHeight = height - topHeight;
-  const column = index % 2;
-  const row = Math.floor(index / 2);
-  return {
-    x: column === 0 ? 0 : leftWidth,
-    y: row === 0 ? bottomHeight : 0,
-    width: column === 0 ? leftWidth : width - leftWidth,
-    height: row === 0 ? topHeight : bottomHeight
-  };
+function getComparisonLayout(count,width,height){
+  if(count<=1)return 'one';
+  if(count===2)return width>=height?'two-columns':'two-rows';
+  return count===3?'three':'four';
+}
+function getComparisonViewport(index,width,height,count=comparisonVariants.length||4){
+  const layout=getComparisonLayout(count,width,height);
+  const leftWidth=Math.round(width*comparisonSplitX),topHeight=Math.round(height*comparisonSplitY),bottomHeight=height-topHeight;
+  if(layout==='one')return {x:0,y:0,width,height};
+  if(layout==='two-columns')return {x:index?leftWidth:0,y:0,width:index?width-leftWidth:leftWidth,height};
+  if(layout==='two-rows')return {x:0,y:index?0:bottomHeight,width,height:index?bottomHeight:topHeight};
+  if(layout==='three'&&index===2)return {x:0,y:0,width,height:bottomHeight};
+  const column=index%2,row=Math.floor(index/2);
+  return {x:column?leftWidth:0,y:row?0:bottomHeight,width:column?width-leftWidth:leftWidth,height:row?bottomHeight:topHeight};
 }
 
 function setComparisonSplit(x, y) {
@@ -5653,12 +5728,10 @@ function resetComparisonLayout() {
 }
 
 function updateComparisonSplitFromPointer(event) {
-  const rect = comparisonOverlay.getBoundingClientRect();
+  const rect = comparisonGrid.getBoundingClientRect();
   if (!rect.width || !rect.height) return;
-  setComparisonSplit(
-    (event.clientX - rect.left) / rect.width,
-    (event.clientY - rect.top) / rect.height
-  );
+  const layout=comparisonGrid.dataset.layout;
+  setComparisonSplit(layout==='two-rows'?comparisonSplitX:(event.clientX-rect.left)/rect.width,layout==='two-columns'?comparisonSplitY:(event.clientY-rect.top)/rect.height);
 }
 
 function finishComparisonResize(event) {
@@ -5731,10 +5804,13 @@ function setComparisonActiveView(index) {
 
 renderer.domElement.addEventListener('pointerdown', event => {
   if (!comparisonMode) return;
-  const rect = renderer.domElement.getBoundingClientRect();
-  const column = event.clientX - rect.left < rect.width * comparisonSplitX ? 0 : 1;
-  const row = event.clientY - rect.top < rect.height * comparisonSplitY ? 0 : 1;
-  setComparisonActiveView(row * 2 + column);
+  const rect = comparisonGrid.getBoundingClientRect();
+  if(event.clientX<rect.left||event.clientX>rect.right||event.clientY<rect.top||event.clientY>rect.bottom)return;
+  const x=event.clientX-rect.left,y=rect.bottom-event.clientY;
+  for(let i=0;i<comparisonVariants.length;i++){
+    const v=getComparisonViewport(i,rect.width,rect.height);
+    if(x>=v.x&&x<=v.x+v.width&&y>=v.y&&y<=v.y+v.height){setComparisonActiveView(i);break;}
+  }
 }, true);
 
 function buildComparisonVariantRoot(variant, viewIndex) {
@@ -5880,13 +5956,18 @@ function syncComparisonVisibility() {
 function resetComparisonCameras() {
   if (!comparisonVariantRoots.length) return;
   const maximumRadius = Math.max(...comparisonVariantRoots.map(root => root.userData.radius));
+  const frame=getComparisonRenderFrame(renderer.domElement.clientWidth,renderer.domElement.clientHeight);
+  const aspects=comparisonVariantRoots.map((_,i)=>{const v=getComparisonViewport(i,frame.width,frame.height);return v.width/Math.max(1,v.height);});
+  const commonAspect=Math.min(...aspects);
   const direction = new THREE.Vector3(1, -1, 0.75).normalize();
   comparisonCameras.forEach((viewCamera, index) => {
     const radius = comparisonCamerasSynced
       ? maximumRadius
       : (comparisonVariantRoots[index]?.userData.radius || maximumRadius);
     const verticalFov = THREE.MathUtils.degToRad(viewCamera.fov);
-    const distance = Math.max(12, radius / Math.sin(verticalFov / 2) * 1.18);
+    const aspect=comparisonCamerasSynced?commonAspect:(aspects[index]||commonAspect);
+    const halfFit=Math.min(verticalFov/2,Math.atan(Math.tan(verticalFov/2)*Math.max(.05,aspect)));
+    const distance = Math.max(12, radius / Math.sin(halfFit) * 1.18);
     viewCamera.position.copy(direction).multiplyScalar(distance);
     viewCamera.zoom = 1;
     viewCamera.updateProjectionMatrix();
@@ -5915,6 +5996,7 @@ function syncComparisonControlLabels() {
   const label = comparisonCamerasSynced ? 'Linked cameras' : 'Independent cameras';
   document.getElementById('comparisonSyncPanel').textContent = label;
   document.getElementById('comparisonSyncQuick').textContent = label;
+  document.getElementById('comparisonSpinPanel').textContent=window.autoRotate?'Pause rotation':'Resume rotation';
 }
 
 function updateComparisonCellLabels() {
@@ -5972,13 +6054,16 @@ async function rebuildComparisonWorkspace() {
 async function enterComparisonMode() {
   if(pairMode) exitPairMode();
   if (comparisonMode) return;
-  comparisonMode = true;
+  stopOpeningCameraSequence();
+  if(magnetGravity.active)setMagnetGravityMode(false);
+  if(fiveMeronRIDistanceMode)returnToMeronMode();
+  comparisonMode = true;comparisonBuildDirty=false;
   document.body.classList.add('comparison-mode');
   document.getElementById('comparisonOverlay').setAttribute('aria-hidden', 'false');
-  document.getElementById('comparisonModeToggle').textContent = 'Close 4-View Comparison';
+  document.getElementById('comparisonModeToggle').textContent = 'Return to Build';
   document.getElementById('comparisonModeToggle').classList.add('active');
-  controls.enabled = false;
   activatePanelTab('compare');
+  controls.enabled = false;
   syncComparisonControlLabels();
   await rebuildComparisonWorkspace();
 }
@@ -5990,7 +6075,7 @@ function exitComparisonMode() {
   comparisonBuildToken++;
   document.body.classList.remove('comparison-mode');
   document.getElementById('comparisonOverlay').setAttribute('aria-hidden', 'true');
-  document.getElementById('comparisonModeToggle').textContent = 'Open 4-View Comparison';
+  document.getElementById('comparisonModeToggle').textContent = 'Return to Build';
   document.getElementById('comparisonModeToggle').classList.remove('active');
   comparisonControls.forEach(viewControls => { viewControls.enabled = false; });
   controls.enabled = !scriptPlaybackActive;
@@ -5998,7 +6083,9 @@ function exitComparisonMode() {
   comparisonVariants = [];
   renderer.setScissorTest(false);
   renderer.setViewport(0, 0, window.innerWidth, window.innerHeight);
-  document.getElementById('comparisonStatus').textContent = 'Comparison closed. The stable-isomer catalogue remains cached.';
+  if(comparisonBuildDirty){comparisonBuildDirty=false;buildUniverse();syncPairUI();if(buildInteractionActive)fitBuildInteractionCamera();else fitCameraToCurrentStructure();}
+  document.getElementById('comparisonStatus').textContent = 'Choose a mass to compare compact structures.';
+  syncBuildInteractionUI();
 }
 
 function toggleComparisonCameraSync() {
@@ -6012,34 +6099,48 @@ function resetComparisonViews() {
   resetComparisonCameras();
 }
 
-function renderComparisonWorkspace() {
-  const width = renderer.domElement.clientWidth;
-  const height = renderer.domElement.clientHeight;
-  const previousAutoClear = renderer.autoClear;
-  renderer.autoClear = false;
-  renderer.setScissorTest(true);
-  renderer.setClearColor(0x020208, 1);
-  for (let index = 0; index < 4; index++) {
-    const viewport = getComparisonViewport(index, width, height);
-    renderer.setViewport(viewport.x, viewport.y, viewport.width, viewport.height);
-    renderer.setScissor(viewport.x, viewport.y, viewport.width, viewport.height);
-    renderer.clear(true, true, true);
-    if (index >= comparisonVariants.length) continue;
-    const viewCamera = comparisonCameras[index];
-    viewCamera.aspect = viewport.width / Math.max(1, viewport.height);
+function getComparisonRenderFrame(width,height,fullFrame=false){
+  if(fullFrame)return {x:0,y:0,width,height};
+  const canvas=renderer.domElement.getBoundingClientRect(),grid=comparisonGrid.getBoundingClientRect();
+  const sx=width/Math.max(1,canvas.width),sy=height/Math.max(1,canvas.height);
+  const left=THREE.MathUtils.clamp(Math.round((grid.left-canvas.left)*sx),0,Math.max(0,width-1));
+  const right=THREE.MathUtils.clamp(Math.round((grid.right-canvas.left)*sx),left+1,width);
+  const top=THREE.MathUtils.clamp(Math.round((grid.top-canvas.top)*sy),0,Math.max(0,height-1));
+  const bottom=THREE.MathUtils.clamp(Math.round((grid.bottom-canvas.top)*sy),top+1,height);
+  return {x:left,y:height-bottom,width:right-left,height:bottom-top};
+}
+function renderComparisonWorkspace(targetRenderer=renderer,fullFrame=false){
+  const size=targetRenderer.getSize(new THREE.Vector2());
+  const width=Math.max(1,Math.round(size.x)),height=Math.max(1,Math.round(size.y));
+  const frame=getComparisonRenderFrame(width,height,fullFrame);
+  const count=comparisonVariants.length,layout=getComparisonLayout(count||4,frame.width,frame.height);
+  if(!fullFrame&&comparisonGrid.dataset.layout!==layout)comparisonGrid.dataset.layout=layout;
+  const previousAutoClear=targetRenderer.autoClear;
+  targetRenderer.autoClear=false;targetRenderer.setScissorTest(false);
+  targetRenderer.setViewport(0,0,width,height);targetRenderer.setClearColor(0x020208,1);
+  targetRenderer.clear(true,true,true);targetRenderer.setScissorTest(true);
+  for(let index=0;index<count;index++){
+    const viewport=getComparisonViewport(index,frame.width,frame.height,count);
+    const x=frame.x+viewport.x,y=frame.y+viewport.y;
+    if(viewport.width<1||viewport.height<1)continue;
+    targetRenderer.setViewport(x,y,viewport.width,viewport.height);
+    targetRenderer.setScissor(x,y,viewport.width,viewport.height);
+    targetRenderer.clear(true,true,true);
+    const viewCamera=comparisonCameras[index],priorAspect=viewCamera.aspect;
+    viewCamera.aspect=viewport.width/Math.max(1,viewport.height);
     viewCamera.updateProjectionMatrix();
-    renderer.render(comparisonScene, viewCamera);
+    targetRenderer.render(comparisonScene,viewCamera);
+    if(fullFrame){viewCamera.aspect=priorAspect;viewCamera.updateProjectionMatrix();}
   }
-  renderer.setScissorTest(false);
-  renderer.setViewport(0, 0, width, height);
-  renderer.autoClear = previousAutoClear;
+  targetRenderer.setScissorTest(false);targetRenderer.setViewport(0,0,width,height);
+  targetRenderer.autoClear=previousAutoClear;
 }
 
-document.getElementById('comparisonModeToggle').addEventListener('click', () => {
-  if (comparisonMode) exitComparisonMode();
-  else enterComparisonMode();
-});
-document.getElementById('comparisonExitQuick').addEventListener('click', exitComparisonMode);
+document.getElementById('comparisonModeToggle').addEventListener('click',()=>activatePanelTab('build'));
+document.getElementById('comparisonExitQuick').addEventListener('click',()=>activatePanelTab('build'));
+document.getElementById('comparisonViewPanel').addEventListener('click',()=>activatePanelTab('view'));
+for(const id of ['comparisonBackFromView','comparisonBackFromCapture'])document.getElementById(id).addEventListener('click',()=>activatePanelTab('compare'));
+document.getElementById('comparisonSpinPanel').addEventListener('click',()=>{document.getElementById('rotateToggle').click();syncComparisonControlLabels();});
 document.getElementById('comparisonSyncPanel').addEventListener('click', toggleComparisonCameraSync);
 document.getElementById('comparisonSyncQuick').addEventListener('click', toggleComparisonCameraSync);
 document.getElementById('comparisonResetPanel').addEventListener('click', resetComparisonViews);
@@ -6398,8 +6499,8 @@ function applyFiveMeronMetalphaVisibility() {
     button.classList.toggle('off', active && !fiveMeronMetalphasVisible);
     button.setAttribute('aria-pressed', String(active && fiveMeronMetalphasVisible));
   }
-  const topButton = document.getElementById('topStructuresToggle');
-  if (topButton) {
+  for(const topButton of [document.getElementById('topStructuresToggle'),document.getElementById('localStructuresToggle')]) if (topButton) {
+    if(buildInteractionTab==='forces')topButton.disabled=!active;
     topButton.textContent = fiveMeronMetalphasVisible ? 'Hide Structures' : 'Show Structures';
     topButton.classList.toggle('off', active && !fiveMeronMetalphasVisible);
     topButton.setAttribute('aria-pressed', String(active && fiveMeronMetalphasVisible));
@@ -6836,9 +6937,10 @@ function applyBuildInteractionVisibility(){
   if(!buildInteractionActive)return;
   meronGroups.forEach(g=>{g.visible=buildInteractionStructures;});
   if(buildInteractionScene)buildInteractionScene.root.visible=true;
-  const button=document.getElementById('topStructuresToggle');
-  button.textContent=buildInteractionStructures?'Hide Structures':'Show Structures';
-  button.classList.toggle('off',!buildInteractionStructures);button.setAttribute('aria-pressed',String(buildInteractionStructures));
+  for(const button of [document.getElementById('topStructuresToggle'),document.getElementById('localStructuresToggle')]){
+    button.textContent=buildInteractionStructures?'Hide Structures':'Show Structures';
+    button.classList.toggle('off',!buildInteractionStructures);button.setAttribute('aria-pressed',String(buildInteractionStructures));
+  }
 }
 function getBuildInteractionCameraPose(progress=buildInteractionProgress){
   const data=buildInteractionScene;if(!data)return null;
@@ -6858,7 +6960,7 @@ function fitBuildInteractionCamera(){
   controls.target.copy(pose.target);camera.position.copy(pose.position);controls.update();
 }
 function syncBuildInteractionUI(){
-  const tab=buildInteractionTab,normal=!['forces','magnet-gravity','body-editor','metalpha-assembly','compalpha-lab','compare'].includes(tab)&&!window.metalphaAssembly?.active&&!window.compalphaLab?.active;
+  const tab=buildInteractionTab,normal=!document.body.classList.contains('comparison-mode')&&!['forces','magnet-gravity','body-editor','metalpha-assembly','compalpha-lab','compare'].includes(tab)&&!window.metalphaAssembly?.active&&!window.compalphaLab?.active;
   const top=normal&&(tab==='build'||buildInteractionActive);
   document.body.classList.toggle('builder-build-distances',top);
   const participating=document.getElementById('buildCIParticipating'),manual=document.getElementById('buildCIManual'),cycle=document.getElementById('buildCICycle');
@@ -6872,9 +6974,9 @@ function syncBuildInteractionUI(){
     const stage=buildInteractionStage;
     status.textContent=currentMeronCount+' Metalphas · '+(buildInteractionTransition?'Changing distance and orientation…':stage==='md'?data.mdFaces+' unique triangular faces · '+data.md.length+' CI':data.alignedContacts+'/'+data.contacts+' aligned faces · '+data.alignedAxes+' opposed EA pairs · '+data.expanded.length+' CI')+(buildInteractionAuto?' · Auto compression / expansion':'');
   }else status.textContent='Choose Md, Mod or Exd above to display the participating circles for the selected Meron.';
-  const topButton=document.getElementById('topStructuresToggle');
+  const topButton=document.getElementById('topStructuresToggle'),localButton=document.getElementById('localStructuresToggle');
   if(tab==='forces'){
-    document.querySelectorAll('[data-distance-stage]').forEach(b=>b.disabled=false);topButton.disabled=false;
+    document.querySelectorAll('[data-distance-stage]').forEach(b=>b.disabled=false);topButton.disabled=localButton.disabled=!(fiveMeronRIDistanceMode&&currentMeronCount===5);
     updateRIDistancePresentation();return;
   }
   document.querySelectorAll('[data-distance-stage]').forEach(b=>{
@@ -6882,9 +6984,9 @@ function syncBuildInteractionUI(){
     b.classList.toggle('active',selected);b.setAttribute('aria-pressed',String(selected));
     b.disabled=currentMeronCount===1&&b.dataset.distanceStage!=='md';
   });
-  topButton.disabled=!buildInteractionActive;
+  topButton.disabled=!buildInteractionActive;localButton.disabled=!buildInteractionActive;
   if(buildInteractionActive)applyBuildInteractionVisibility();
-  else {topButton.textContent='Hide Structures';topButton.classList.remove('off');topButton.setAttribute('aria-pressed','false');}
+  else {for(const b of [topButton,localButton]){b.textContent='Hide Structures';b.classList.remove('off');b.setAttribute('aria-pressed','false');}}
 }
 function enableBuildInteraction(){
   if(buildInteractionActive)return;
@@ -7037,52 +7139,63 @@ function setupMetalphaControls() {
 
 }
 
-function createMeronCountUI() {
-  const container = document.getElementById('meronCountContainer');
-  container.innerHTML = '';
-  for(let i=1; i<=MAX_MERON_COUNT; i++){
-    const label = document.createElement('label');
-    label.className = `chip text-center ${i===1 ? 'active' : ''}`;
-    label.style.minWidth = '32px';
-    label.innerHTML = `<input type="radio" name="meronCount" value="${i}" class="sr-only">${i}`;
-    label.addEventListener('click', () => {
-      if(pairMode) exitPairMode();
-      if(fiveMeronRIDistanceMode){if(fiveMeronRIDistanceAnimation)cancelAnimationFrame(fiveMeronRIDistanceAnimation);fiveMeronRIDistanceAnimation=null;triadSeparationAnimation=null;triadSeparationAmount=0;triadsSeparated=false;currentInterMeronDist=0;riRunning=false;}
-      fiveMeronRIDistanceMode = false;
-      fiveMeronMetalphasVisible = true;
-      currentMeronCount = i;
-      if(buildInteractionActive){buildInteractionTransition=null;if(i===1){buildInteractionStage='md';buildInteractionAuto=false;}buildInteractionProgress={md:0,mod:1,exd:2}[buildInteractionStage];currentInterMeronDist=buildDistanceAt(buildInteractionProgress);buildInteractionNextAt=performance.now()+1800;}
-      document.querySelectorAll('#meronCountContainer .chip').forEach(c => c.classList.remove('active'));
-      label.classList.add('active');
-      updateMeronInfo(i);
-      // === AUTO-DESLIGA DANÇA SE NÃO FOR METALPHA (massa 1) ===
-      if(i !== 1 && typeof danceEnabled !== 'undefined'){
-        danceEnabled = false;
-        const chk = document.getElementById('danceEnabled');
-        if(chk) chk.checked = false;
-        // reseta posições
-        if(typeof updateLocalGeometries === 'function'){
-          // danceTime continua mas não será aplicado pois danceEnabled=false
-        }
-      }
-      buildUniverse();
-      syncPairUI();
-      if(buildInteractionActive) fitBuildInteractionCamera();
-      else if (i > 69) fitCameraToCurrentStructure();
-      syncBuildInteractionUI();
-      if (comparisonMode) rebuildComparisonWorkspace();
-    });
+function selectMeronCount(value){
+  const n=Number(value);
+  if(!Number.isFinite(n)||n<1)return syncMeronCountUI();
+  const i=THREE.MathUtils.clamp(Math.round(n),1,MAX_MERON_COUNT);
+  if(i===currentMeronCount&&!fiveMeronRIDistanceMode&&!pairMode){syncMeronCountUI();return;}
+  if(pairMode)exitPairMode();
+  if(fiveMeronRIDistanceMode){
+    if(fiveMeronRIDistanceAnimation)cancelAnimationFrame(fiveMeronRIDistanceAnimation);
+    fiveMeronRIDistanceAnimation=null;triadSeparationAnimation=null;
+    triadSeparationAmount=0;triadsSeparated=false;currentInterMeronDist=0;riRunning=false;
+  }
+  fiveMeronRIDistanceMode=false;fiveMeronMetalphasVisible=true;
+  currentMeronCount=i;
+  if(buildInteractionActive){
+    buildInteractionTransition=null;
+    if(i===1){buildInteractionStage='md';buildInteractionAuto=false;}
+    buildInteractionProgress={md:0,mod:1,exd:2}[buildInteractionStage];
+    currentInterMeronDist=buildDistanceAt(buildInteractionProgress);buildInteractionNextAt=performance.now()+1800;
+  }
+  if(i!==1){danceEnabled=false;document.getElementById('danceEnabled').checked=false;}
+  syncMeronCountUI();
+  if(comparisonMode){
+    // Changing mass in Compare rebuilds only its compact scene. Restore the
+    // Builder at the selected mass on exit, without regenerating every CI now.
+    comparisonBuildDirty=true;
+    rebuildComparisonWorkspace();return;
+  }
+  buildUniverse();syncPairUI();
+  if(buildInteractionActive)fitBuildInteractionCamera();
+  else if(i>69)fitCameraToCurrentStructure();
+  syncBuildInteractionUI();
+}
+function createMeronCountUI(){
+  const container=document.getElementById('meronCountContainer');
+  container.innerHTML='';
+  for(let i=1;i<=MAX_MERON_COUNT;i++){
+    const label=document.createElement('label');
+    label.className=`chip text-center ${i===1?'active':''}`;
+    label.style.minWidth='32px';
+    label.innerHTML=`<input type="radio" name="meronCount" value="${i}" class="sr-only">${i}`;
+    label.querySelector('input').addEventListener('change',()=>selectMeronCount(i));
     container.appendChild(label);
   }
+  const field=document.getElementById('meronMassInput');
+  field.addEventListener('change',()=>selectMeronCount(field.value));
+  field.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();selectMeronCount(field.value);field.blur();}});
+  document.getElementById('meronMassPrev').onclick=()=>selectMeronCount(currentMeronCount-1);
+  document.getElementById('meronMassNext').onclick=()=>selectMeronCount(currentMeronCount+1);
 }
-
-function syncMeronCountUI() {
-  document.querySelectorAll('#meronCountContainer .chip').forEach(label => {
-    const input = label.querySelector('input');
-    const selected = Number(input.value) === currentMeronCount;
-    label.classList.toggle('active', selected);
-    input.checked = selected;
+function syncMeronCountUI(){
+  document.querySelectorAll('#meronCountContainer .chip').forEach(label=>{
+    const input=label.querySelector('input'),selected=Number(input.value)===currentMeronCount;
+    label.classList.toggle('active',selected);input.checked=selected;
   });
+  document.getElementById('meronMassInput').value=currentMeronCount;
+  document.getElementById('meronMassPrev').disabled=currentMeronCount<=1;
+  document.getElementById('meronMassNext').disabled=currentMeronCount>=MAX_MERON_COUNT;
   updateMeronInfo(currentMeronCount);
 }
 
@@ -7159,6 +7272,14 @@ document.querySelectorAll('.cam-btn[data-cam]').forEach(b => {
     if (isAnimatingCam) return;
     const dir = camPositions[b.dataset.cam];
     if(!dir) return;
+    if(comparisonMode){
+      const index=comparisonActiveView,c=comparisonCameras[index],vc=comparisonControls[index];
+      if(!c||!vc)return;
+      const distance=c.position.distanceTo(vc.target)||12;
+      c.up.set(0,b.dataset.cam==='topo'?0:1,b.dataset.cam==='topo'?-1:0);
+      c.position.copy(vc.target).addScaledVector(dir,distance);c.lookAt(vc.target);vc.update();
+      syncComparisonCameraState();return;
+    }
     const center = getMetalphaCenter();
     const currentDist = camera.position.distanceTo(controls.target) || 320;
     const targetPosition = center.clone().add(dir.clone().multiplyScalar(currentDist));
@@ -7666,6 +7787,7 @@ syncBuildInteractionUI();
 document.getElementById('rotateToggle').addEventListener('click', e => {
   window.autoRotate =!window.autoRotate;
   e.target.textContent = window.autoRotate? 'Pause' : 'Resume';
+  syncComparisonControlLabels();
 });
 window.autoRotate = true;
 document.getElementById('rotateSpeed').addEventListener('input', e => {
@@ -7694,10 +7816,11 @@ document.querySelectorAll('[data-distance-stage]').forEach(button => {
   button.addEventListener('click', () => {
     if(buildInteractionTab==='forces')activateFiveMeronRIDistance(button.dataset.distanceStage,true);
     else selectBuildInteractionStage(button.dataset.distanceStage,true,true);
-    syncForceControls();
+    syncForceControls();syncBuildInteractionUI();
   });
 });
 
+document.getElementById('localStructuresToggle').addEventListener('click',()=>document.getElementById('topStructuresToggle').click());
 document.getElementById('topStructuresToggle').addEventListener('click', () => {
   if(buildInteractionActive){buildInteractionStructures=!buildInteractionStructures;applyBuildInteractionVisibility();syncBuildInteractionUI();}
   else if(buildInteractionTab==='forces')document.getElementById('toggleFiveMetalphasBtn')?.click();
