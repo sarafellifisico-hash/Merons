@@ -6527,7 +6527,7 @@ function activateFiveMeronRIDistance(stageName, animate = true) {
 
 // Build: project the face-circle presentation onto the selected growth
 // topology. Md uses the actual triangular faces of each cuboctahedron;
-// expanded stages use the tetrahedral junctions of its docking graph.
+// expanded stages use the aligned EA pairs on every actual docking face.
 // All circles are batched into two instanced GPU draws, with no toroid
 // geometry per Compalpha and no fixed limit at Meron 69.
 function buildDistanceAt(progress){
@@ -6541,13 +6541,12 @@ function buildGapAt(progress){
 function makeBuildInteractionDescriptors(count,distance){
   const states=simulateGrowthPlan(MERON_GROWTH.slice(0,count));
   const centers=states.map(state=>state.position.clone().multiplyScalar(distance));
-  const md=[],expanded=[],facesSeen=new Set(),triangleSeen=new Set(),covered=new Set(),contacts=[];
+  const md=[],expanded=[],facesSeen=new Set(),contacts=[];
   const adjacency=Array.from({length:count},()=>[]);
   const dockingDistance=basePositions[triades[0].indices[0]].clone().add(basePositions[triades[0].indices[1]]).add(basePositions[triades[0].indices[2]]).divideScalar(3).length()*distance/110*2;
-  const pairKey=(i,j)=>i<j?i+':'+j:j+':'+i;
   const positionKey=p=>p.toArray().map(x=>Math.round(x*1e5)).join(',');
-  function ring(list,anchor,center,u,v,radius,role){
-    list.push({anchor:anchor.clone(),offset:center.clone().sub(anchor),u:u.clone(),v:v.clone(),radius,role});
+  function ring(list,anchor,center,u,v,radius,role,growth=0){
+    list.push({anchor:anchor.clone(),offset:center.clone().sub(anchor),u:u.clone(),v:v.clone(),radius,role,growth});
   }
   function triangleRings(list,points,anchor,normalHint){
     const center=points.reduce((sum,p)=>sum.add(p),new THREE.Vector3()).divideScalar(3);
@@ -6576,52 +6575,67 @@ function makeBuildInteractionDescriptors(count,distance){
       triangleRings(md,points,center,hint);
     }
   }
-  // Find ALL compact face-to-face contacts, not just the construction tree.
-  // This includes the shared connectors/closure links in foundations 5F–6F.
+  // Build the entire contact graph, including closure links, and two-color it.
+  // A 90-degree cubic symmetry rotation about local X exchanges the two
+  // sets of four triangular faces and reverses EVERY EA at its world vertex.
+  // Alternating the symmetry rotation along the bipartite contact graph
+  // gives antiparallel EA at all separated facing vertex pairs.
   for(let i=0;i<count;i++)for(let j=i+1;j<count;j++){
     if(Math.abs(centers[i].distanceTo(centers[j])-dockingDistance)>Math.max(1e-6,dockingDistance*1e-5))continue;
     adjacency[i].push(j);adjacency[j].push(i);contacts.push([i,j]);
   }
-  let junctionTriangles=0,pairConnections=0;
-  // The four surrounding centers of a full Alpha junction form the
-  // four equilateral triangles used in the four-Metalpha Forces view.
-  // Only triangles supported by existing docking contacts are drawn.
-  for(let i=0;i<count;i++){
-    const ids=adjacency[i];
-    for(let a=0;a<ids.length;a++)for(let b=a+1;b<ids.length;b++)for(let c=b+1;c<ids.length;c++){
-      const triple=[ids[a],ids[b],ids[c]],p=triple.map(j=>centers[j]);
-      const sides=[p[0].distanceTo(p[1]),p[1].distanceTo(p[2]),p[2].distanceTo(p[0])];
-      if(Math.max(...sides)-Math.min(...sides)>dockingDistance*1e-5)continue;
-      triple.forEach(j=>covered.add(pairKey(i,j)));
-      const key=triple.slice().sort((a,b)=>a-b).join(':');
-      if(triangleSeen.has(key))continue;
-      triangleSeen.add(key);junctionTriangles++;
-      const centroid=p.reduce((sum,v)=>sum.add(v),new THREE.Vector3()).divideScalar(3);
-      triangleRings(expanded,p,new THREE.Vector3(),centroid.clone().sub(centers[i]));
+  const turn=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0),Math.PI/2);
+  const colors=Array(count).fill(-1);
+  for(let root=0;root<count;root++){
+    if(colors[root]!==-1)continue;
+    colors[root]=0;
+    const queue=[root];
+    for(let k=0;k<queue.length;k++){
+      const i=queue[k];
+      for(const j of adjacency[i])if(colors[j]===-1){colors[j]=1-colors[i];queue.push(j);}
     }
   }
-  // Incomplete junctions (including a two-Metalpha assembly) use the
-  // pair diagram: common circle through the two centers and two intra
-  // circles meeting at the midpoint. No nonexistent neighbor is drawn.
+  const compactQuats=states.map(state=>state.quaternion.clone());
+  const expandedQuats=compactQuats.map((q,i)=>colors[i]?q.clone().multiply(turn):q.clone());
+  const axisDirections=Array.from({length:12},()=>new THREE.Vector3());
+  triades.forEach(triad=>{
+    const center=triad.indices.reduce((sum,index)=>sum.add(basePositions[index]),new THREE.Vector3()).divideScalar(3);
+    const normal=center.clone().normalize();
+    triad.indices.forEach(index=>axisDirections[index].crossVectors(normal,basePositions[index].clone().sub(center).normalize()).normalize());
+  });
+  const expandedVertices=centers.map((center,i)=>basePositions.map(p=>p.clone().multiplyScalar(distance/110).applyQuaternion(expandedQuats[i]).add(center)));
+  const expandedAxes=expandedQuats.map(q=>axisDirections.map(v=>v.clone().applyQuaternion(q)));
+  let alignedContacts=0,alignedAxes=0;
+  const matchedPairs=[],tolerance=Math.max(1e-6,distance*1e-5);
+  // Use the actual three facing Pa pairs, not triangles between outer
+  // neighbors of a central Metalpha. Every valid graph edge is connected.
+  // At an expanded distance g, the homologous Pa are g apart. Each
+  // common CI has diameter g; two intra CI have diameter g/2 and meet
+  // at the midpoint. The plane contains the two Pa and their opposed EA.
   for(const [i,j] of contacts){
-    if(covered.has(pairKey(i,j)))continue;
-    pairConnections++;
-    const a=centers[i],b=centers[j],center=a.clone().add(b).multiplyScalar(.5);
-    const u=b.clone().sub(a).normalize(),radius=a.distanceTo(b)*.5;
-    const ref=new THREE.Vector3(0,0,1).applyQuaternion(states[i].quaternion);
-    if(Math.abs(ref.dot(u))>.95)ref.set(0,1,0);
-    if(Math.abs(ref.dot(u))>.95)ref.set(1,0,0);
-    const v=ref.addScaledVector(u,-ref.dot(u)).normalize(),origin=new THREE.Vector3();
-    ring(expanded,origin,center,u,v,radius,1);
-    ring(expanded,origin,center.clone().addScaledVector(u,-radius*.5),u,v,radius*.5,0);
-    ring(expanded,origin,center.clone().addScaledVector(u,radius*.5),u,v,radius*.5,0);
+    const a=centers[i],b=centers[j],anchor=a.clone().add(b).multiplyScalar(.5);
+    const u=b.clone().sub(a).normalize(),pairs=[];
+    for(let k=0;k<12;k++)for(let l=0;l<12;l++){
+      const pa=expandedVertices[i][k],pb=expandedVertices[j][l];
+      if(pa.distanceTo(pb)>tolerance)continue;
+      const ea=expandedAxes[i][k],eb=expandedAxes[j][l];
+      if(ea.dot(eb)>-1+1e-6||Math.abs(ea.dot(u))>1e-6)continue;
+      pairs.push({k,l,point:pa.clone(),ea:ea.clone()});
+    }
+    // Never draw an attraction diagram for an unverified face.
+    if(colors[i]===colors[j]||pairs.length!==3)continue;
+    alignedContacts++;alignedAxes+=pairs.length;
+    for(const pair of pairs){
+      const v=pair.ea;
+      ring(expanded,anchor,pair.point,u,v,.5,1,0);
+      ring(expanded,anchor,pair.point,u,v,.25,0,-.25);
+      ring(expanded,anchor,pair.point,u,v,.25,0,.25);
+      matchedPairs.push({i,j,k:pair.k,l:pair.l});
+    }
   }
-  // Expanded rings scale with the actual center lattice, whereas Md rings
-  // remain local to the intact cuboctahedra during the crossfade.
-  expanded.forEach(r=>{r.anchor.copy(r.offset);r.offset.set(0,0,0);});
-  return {centers,md,expanded,dockingDistance,contacts:contacts.length,mdFaces:facesSeen.size,junctionTriangles,pairConnections};
+  return {centers,compactQuats,expandedQuats,colors,md,expanded,dockingDistance,contacts:contacts.length,alignedContacts,alignedAxes,matchedPairs,mdFaces:facesSeen.size};
 }
-function makeBuildCircleBatch(rings,segments){
+function makeBuildCircleBatch(rings,segments,coherentPair=false){
   const geometry=new THREE.InstancedBufferGeometry(),positions=[],arcs=[],indices=[];
   for(let k=0;k<segments;k++){
     const base=positions.length/3,lo=k/segments,hi=(k+1)/segments;
@@ -6637,13 +6651,12 @@ function makeBuildCircleBatch(rings,segments){
   geometry.setAttribute('circleOffset',vectors('offset'));
   geometry.setAttribute('circleU',vectors('u'));
   geometry.setAttribute('circleV',vectors('v'));
-  geometry.setAttribute('circleRadius',new THREE.InstancedBufferAttribute(Float32Array.from(rings.map(r=>r.radius)),1));
-  geometry.setAttribute('circleRole',new THREE.InstancedBufferAttribute(Float32Array.from(rings.map(r=>r.role)),1));
+  geometry.setAttribute('circleParams',new THREE.InstancedBufferAttribute(Float32Array.from(rings.flatMap(r=>[r.radius,r.role,r.growth||0])),3));
   geometry.instanceCount=rings.length;
   const material=new THREE.ShaderMaterial({
     uniforms:{
       resolution:auxCIResolution,pixelRatio:auxCIPixelRatio,nearPlane:auxCINearPlane,ciThickness:globalCIWidthUniform,
-      centerScale:{value:1},radiusScale:{value:1},phase:{value:0},visibility:{value:1},
+      centerScale:{value:1},radiusScale:{value:1},phase:{value:0},visibility:{value:1},coherentPair:{value:coherentPair?1:0},
       intraColor:{value:new THREE.Color(0xffffff)},commonColor:{value:new THREE.Color(0x006dff).convertSRGBToLinear()},
       intraWidth:{value:1.2},commonWidth:{value:1.5}
     },
@@ -6652,11 +6665,11 @@ function makeBuildCircleBatch(rings,segments){
       uniform float pixelRatio,nearPlane,ciThickness,centerScale,radiusScale,intraWidth,commonWidth;
       attribute vec2 arcPair;
       attribute vec3 circleAnchor,circleOffset,circleU,circleV;
-      attribute float circleRadius,circleRole;
+      attribute vec3 circleParams;
       varying float vAcross,vArc,vRole,vDiscard;
       vec3 pointAt(float t){
         float angle=t*6.28318530718;
-        return circleAnchor*centerScale+circleOffset+circleRadius*radiusScale*(cos(angle)*circleU+sin(angle)*circleV);
+        return circleAnchor*centerScale+circleOffset+radiusScale*(circleParams.z*circleU+circleParams.x*(cos(angle)*circleU+sin(angle)*circleV));
       }
       void main(){
         vec4 av=modelViewMatrix*vec4(pointAt(arcPair.x),1.),bv=modelViewMatrix*vec4(pointAt(arcPair.y),1.);
@@ -6671,18 +6684,18 @@ function makeBuildCircleBatch(rings,segments){
         vec2 norm=vec2(-dir.y,dir.x);
         bool endPoint=position.y>0.5;
         vec4 clip=endPoint?bc:ac;vec2 ndc=endPoint?bn:an;
-        float width=mix(intraWidth,commonWidth,circleRole)*ciThickness*pixelRatio;
+        float width=mix(intraWidth,commonWidth,circleParams.y)*ciThickness*pixelRatio;
         ndc+=(norm*position.x+dir*(endPoint?.22:-.22))*width/resolution;
-        clip.xy=ndc*clip.w;vAcross=position.x;vArc=endPoint?tb:ta;vRole=circleRole;gl_Position=clip;
+        clip.xy=ndc*clip.w;vAcross=position.x;vArc=endPoint?tb:ta;vRole=circleParams.y;gl_Position=clip;
       }`,
     fragmentShader:`
-      uniform float phase,visibility;
+      uniform float phase,visibility,coherentPair;
       uniform vec3 intraColor,commonColor;
       varying float vAcross,vArc,vRole,vDiscard;
       void main(){
         if(vDiscard>0.5)discard;
         float coverage=1.-smoothstep(.38,1.,abs(vAcross));
-        float pattern=fract(vArc*mix(28.,32.,vRole)+phase*mix(-1.,1.,vRole));
+        float pattern=fract(vArc*mix(28.,32.,vRole)+phase*mix(mix(-1.,1.,vRole),1.,coherentPair));
         float dash=1.-smoothstep(.74,.79,pattern);
         float alpha=visibility*coverage*(.11+.84*dash);
         if(alpha<.005)discard;
@@ -6698,12 +6711,14 @@ function rebuildBuildInteractionScene(){
   const data=makeBuildInteractionDescriptors(currentMeronCount,currentDistance);
   const root=new THREE.Group();root.name='Build participating CI';
   const segments=currentMeronCount>153?48:currentMeronCount>69?64:96;
-  const mdMesh=makeBuildCircleBatch(data.md,segments),expandedMesh=makeBuildCircleBatch(data.expanded,segments);
+  const mdMesh=makeBuildCircleBatch(data.md,segments),expandedMesh=makeBuildCircleBatch(data.expanded,segments,true);
   root.add(mdMesh,expandedMesh);universeGroup.add(root);
   const box=new THREE.Box3().setFromPoints(data.centers),compactCenter=box.getCenter(new THREE.Vector3());
   const compactRadius=Math.max(currentDistance,...data.centers.map(p=>p.distanceTo(compactCenter)));
-  const maxExpandedRadius=Math.max(0,...data.expanded.map(r=>r.anchor.distanceTo(compactCenter)+r.radius));
-  buildInteractionScene={...data,root,mdMesh,expandedMesh,compactCenter,compactRadius,maxExpandedRadius};
+  const maxExpandedAnchor=Math.max(0,...data.expanded.map(r=>r.anchor.distanceTo(compactCenter)));
+  const maxExpandedOffset=Math.max(0,...data.expanded.map(r=>r.offset.length()));
+  const maxExpandedReach=Math.max(0,...data.expanded.map(r=>Math.abs(r.growth)+r.radius));
+  buildInteractionScene={...data,root,mdMesh,expandedMesh,compactCenter,compactRadius,maxExpandedAnchor,maxExpandedOffset,maxExpandedReach};
   applyBuildInteractionGeometry(buildInteractionProgress);
   applyBuildInteractionVisibility();
   syncBuildInteractionUI();
@@ -6718,13 +6733,20 @@ function applyBuildInteractionGeometry(progress){
   const v=document.getElementById('interMeronDistVal'),slider=document.getElementById('interMeronDist');
   if(v)v.textContent=currentInterMeronDist.toFixed(1);if(slider)slider.value=String(currentInterMeronDist);
   const data=buildInteractionScene;if(!data)return;
-  const p=buildInteractionProgress,scale=buildInteractionScale(p);
-  meronGroups.forEach((g,i)=>g.position.copy(data.centers[i]).multiplyScalar(scale));
-  const mix=THREE.MathUtils.smoothstep(p,0,1),fade=1-mix;
+  const p=buildInteractionProgress,scale=buildInteractionScale(p),gap=buildGapAt(p);
+  // First release the shared face, then rotate alternate units in the free
+  // space. Reverse this sequence during compression. Do not show aligned
+  // pair circles until the EA rotation has actually completed.
+  const turn=THREE.MathUtils.smoothstep(p,.06,.24);
+  meronGroups.forEach((g,i)=>{
+    g.position.copy(data.centers[i]).multiplyScalar(scale);
+    g.quaternion.copy(data.compactQuats[i]).slerp(data.expandedQuats[i],turn);
+  });
+  const mix=THREE.MathUtils.smoothstep(p,.24,.42),fade=1-THREE.MathUtils.smoothstep(p,0,.06);
   const density=Math.max(.45,1-Math.log2(Math.max(1,currentMeronCount))/16);
   const md=data.mdMesh.material.uniforms,ex=data.expandedMesh.material.uniforms;
   md.centerScale.value=scale;md.radiusScale.value=1;md.visibility.value=fade*density;
-  ex.centerScale.value=scale;ex.radiusScale.value=scale;ex.visibility.value=mix*density;
+  ex.centerScale.value=scale;ex.radiusScale.value=gap;ex.visibility.value=mix*density;
   data.mdMesh.visible=fade>.002;data.expandedMesh.visible=mix>.002&&data.expanded.length>0;
   const from=p<1?'md':'mod',to=p<1?'mod':'exd',t=p<1?p:p-1;
   for(const [role,key] of [['intra','intraColor'],['common','commonColor']]){
@@ -6752,7 +6774,7 @@ function getBuildInteractionCameraPose(progress=buildInteractionProgress){
   const data=buildInteractionScene;if(!data)return null;
   const scale=buildInteractionScale(progress),center=data.compactCenter.clone().multiplyScalar(scale);
   universeGroup.updateMatrixWorld(true);center.applyMatrix4(universeGroup.matrixWorld);
-  const radius=Math.max(data.compactRadius*scale+currentDistance*1.8,progress>.01?data.maxExpandedRadius*scale:0);
+  const radius=Math.max(data.compactRadius*scale+currentDistance*1.8,progress>.24?data.maxExpandedAnchor*scale+data.maxExpandedOffset+data.maxExpandedReach*buildGapAt(progress):0);
   const halfV=THREE.MathUtils.degToRad(camera.fov)/2;
   const halfFit=Math.min(halfV,Math.atan(Math.tan(halfV)*Math.max(.2,camera.aspect)));
   const dist=Math.max(10,radius/Math.sin(halfFit)*1.12);
@@ -6778,7 +6800,7 @@ function syncBuildInteractionUI(){
   const status=document.getElementById('buildCIStatus'),data=buildInteractionScene;
   if(buildInteractionActive&&data){
     const stage=buildInteractionStage;
-    status.textContent=currentMeronCount+' Metalphas · '+(stage==='md'?data.mdFaces+' unique triangular faces · '+data.md.length+' CI':data.contacts+' docking contacts · '+data.junctionTriangles+' triangular diagrams · '+data.pairConnections+' pair diagrams · '+data.expanded.length+' CI')+(buildInteractionAuto?' · Auto compression / expansion':'');
+    status.textContent=currentMeronCount+' Metalphas · '+(buildInteractionTransition?'Changing distance and orientation…':stage==='md'?data.mdFaces+' unique triangular faces · '+data.md.length+' CI':data.alignedContacts+'/'+data.contacts+' aligned faces · '+data.alignedAxes+' opposed EA pairs · '+data.expanded.length+' CI')+(buildInteractionAuto?' · Auto compression / expansion':'');
   }else status.textContent='Choose Md, Mod or Exd above to display the participating circles for the selected Meron.';
   const topButton=document.getElementById('topStructuresToggle');
   if(tab==='forces'){
