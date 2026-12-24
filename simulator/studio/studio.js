@@ -70,7 +70,7 @@ function nativeField(holder,label,value,config,apply){
  box.append(lab,input);holder.append(box);
 }
 function drawParameters(s){
- const holder=$('parameters');holder.replaceChildren();holder.hidden=s.scene==='card';
+ const holder=$('parameters');holder.replaceChildren();holder.hidden=s.scene==='card'||!!s.ciExpansion;
  const grid=document.createElement('div');grid.className='parameter-grid';holder.append(grid);
  const option=(label,key,values)=>nativeField(grid,label,s[key],{options:values},v=>s[key]=v);
  const number=(label,key,min,max,step=1)=>nativeField(grid,label,s[key],{min,max,step},v=>s[key]=v);
@@ -83,7 +83,7 @@ function drawParameters(s){
   for(let i=0;i<2;i++)nativeField(grid,i===0?'Distance start (Dm)':'Distance end (Dm)',s.distance[i],{min:1,max:96,step:1},v=>s.distance[i]=v);
  }else if(s.scene==='builder'){
   if(s.mass)number('Number of Metalphas','mass',1,303);
-  else{number('Compalphas start','from',1,12);number('Compalphas end','count',1,12);}
+  else if(!s.ciExpansion){number('Compalphas start','from',1,12);nativeField(grid,'Compalphas end',s.count,{min:1,max:12,step:1},v=>{s.count=v;if(v!==12)delete s.completeSurface;});}
  }else if(s.scene==='diagrams'||s.scene==='cyclical'){
   if(s.scene==='diagrams')option('Diagram','mode',[['compalphas','Compalphas'],['magnets','Magnets'],['triad','Alpha Triad']]);
   number('Amplitude (°)','amplitude',0,s.mode==='triad'?60:70,1);number('Frequency (Hz)','frequency',.1,8,.1);
@@ -124,7 +124,7 @@ function engineFor(scene){
    }catch{}
    if(++tries<80)setTimeout(poll,200);else fail(sceneNames[scene]+': original renderer did not start. Check WebGL or reload.');
   };
-  frame.src='../scenes/'+sceneFiles[scene]+'?cinema=1&v=2';$('engine').append(frame);setTimeout(poll,100);
+  frame.src='../scenes/'+sceneFiles[scene]+'?cinema=1&v=4';$('engine').append(frame);setTimeout(poll,100);
  });
  engines.set(scene,entry);return entry.promise;
 }
@@ -314,6 +314,8 @@ function validateProject(p){
   if(s.scene==='foundations'&&!Object.hasOwn(G.modes,s.mode))throw new Error('Invalid geometric concept.');
   if(s.scene==='rotating'&&(!Array.isArray(s.distance)||s.distance.length!==2||!s.distance.every(x=>Number.isFinite(x)&&x>=1&&x<=96)||!['attraction','repulsion'].includes(s.mode)))throw new Error('Invalid rotating interaction shot.');
   if(s.scene==='builder'&&(!s.mass&&(!Number.isInteger(s.from)||!Number.isInteger(s.count)||s.from<1||s.from>12||s.count<1||s.count>12)||s.mass&&(!Number.isInteger(s.mass)||s.mass<1||s.mass>303)))throw new Error('Invalid Meron shot.');
+  if(s.ciExpansion!==undefined&&(s.ciExpansion!==true||s.scene!=='builder'||s.mass||s.from!==12||s.count!==12||!s.completeSurface||JSON.stringify(s.layers)!=='[0,1,2,3,4,5]'))throw new Error('Invalid CI expansion shot.');
+  if(s.completeSurface!==undefined&&(s.completeSurface!==true||s.scene!=='builder'||s.mass||s.count!==12))throw new Error('Invalid completed Metalpha surface.');
   if(s.scene==='diagrams'&&!['compalphas','magnets','triad'].includes(s.mode))throw new Error('Invalid diagram mode.');
   if(['diagrams','cyclical'].includes(s.scene)&&(!Number.isFinite(s.amplitude)||s.amplitude<0||s.amplitude>70||!Number.isFinite(s.frequency)||s.frequency<=0||s.frequency>8))throw new Error('Invalid oscillation.');
   if(s.scene==='current'&&!['ac','dc+','dc-'].includes(s.mode))throw new Error('Invalid current mode.');

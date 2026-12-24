@@ -5622,6 +5622,7 @@ const metalphaAssembly = (() => {
     return planes[1] - planes[0] <= Math.PI / 2 ? planes[0] : planes[1];
   });
   let active=false, saved=null, items=[], links=null, repulsion=null, triangles=null, pressureBoundary=null;
+  let cinemaShell=null, cinemaOuterGeometry=false;
   let count=1, triadMode=false, mode='guided', paused=false, playing=false, nextAt=0;
   let freeModel='collective', perturbation=null, perturbIndex=1, perturbAngle=20, tiltDirection='radial', driveHz=1, fixedPa=false;
   let transition=null, particles=[], freeTime=0, freeStats=null, lastNow=0, accumulator=0, lastReadout=0;
@@ -5697,7 +5698,7 @@ const metalphaAssembly = (() => {
   // Called only after the parent renderer has disposed shared caches and the
   // assembly scene's independent line/face buffers exactly once.
   function invalidate(){
-    root.clear();items=[];links=null;repulsion=null;triangles=null;pressureBoundary=null;transition=null;
+    root.clear();items=[];links=null;repulsion=null;triangles=null;pressureBoundary=null;transition=null;cinemaShell=null;cinemaOuterGeometry=false;
   }
   function syncMeridianAlignment(){
     // Completed triads have their canonical Ea directions. Incomplete triads
@@ -6442,27 +6443,78 @@ const metalphaAssembly = (() => {
   document.querySelectorAll('.ma-ci-toggle').forEach(cb=>cb.onchange=()=>{syncVisible();fit();});
   $('maFit').onclick=()=>fit();
   syncUi();
-  // Only the film adapter uses this deterministic sampler of the guided assembly.
-  let cinemaKey = '', cinemaProgress = 0, cinemaRadius = 1;
+  // Only the film adapter uses this deterministic sampler. The same 12 native
+  // Compalpha objects remain in the scene for formation and CI revelation.
+  let cinemaKey = '', cinemaProgress = 0, cinemaRadius = 1, cinemaStartRadius = 1;
+  function cinemaFitLayer(layer){
+    const vHalf=THREE.MathUtils.degToRad(camera.fov)*.5;
+    const hHalf=Math.atan(Math.tan(vHalf)*Math.max(.2,camera.aspect));
+    return Math.max(1.5,(unit+Math.max(.55,2*LAYER_DEFS[layer].r))/Math.sin(Math.min(vHalf,hHalf))*1.14);
+  }
+  function cinemaSurface(opacity){
+    // Exact faces from the native Builder at the final Alpha Point positions.
+    // No new simulated matter; this is the translucent structural outline.
+    if(opacity>0&&!cinemaShell){
+      cinemaShell=new THREE.Group();cinemaShell.name='Cinematic native Metalpha faces';
+      cuboFaces.forEach(face=>{
+        const mesh=createFaceMesh({...face,color:0xffffff,opacity:.5},unit/110);
+        cinemaShell.add(mesh);
+      });
+      root.add(cinemaShell);
+    }
+    if(cinemaShell){
+      cinemaShell.visible=opacity>0;
+      cinemaShell.children.forEach(mesh=>mesh.material.opacity=.5*opacity);
+    }
+    if(triangles)triangles.material.opacity=.15*(1-opacity);
+  }
+  function cinemaOuterMeridians(enabled){
+    // The reference recording uses the Builder's 36-meridian detail. Keep
+    // the two face-aligned inner layers intact, and reveal native 36-meridian
+    // outer layers only in the cinematic shot.
+    if(cinemaOuterGeometry===enabled)return;
+    items.forEach(comp=>comp.userData.layerGroups.forEach((group,i)=>{
+      if(i<2)return;
+      const line=group.getObjectByName('ciMeridians');
+      const geometry=getMeridianGeometry(enabled?36:12,i,LAYER_DEFS[i],!enabled&&comp.userData.faceAligned);
+      line.geometry=geometry;
+      line.userData.energyLine.geometry=getEnergyCIGeometry(geometry);
+      if(line.userData.recordingWideLine)line.userData.recordingWideLine.geometry=getRecordingWideGeometry(geometry);
+    }));
+    cinemaOuterGeometry=enabled;
+  }
   function cinemaSample(shot){
     if(!active){cinemaKey='';enter();}
     if(mode!=='guided')switchMode('guided');
     stopPlay();
     triadMode=shot.count-shot.from===3;
     const layers=Array.isArray(shot.layers)?shot.layers:[0,1];
-    const key=shot.from+':'+shot.count+':'+layers.join(',')+':'+(shot.axes!==false);
+    const key=shot.from+':'+shot.count+':'+layers.join(',')+':'+(shot.axes!==false)+':'+Boolean(shot.ciExpansion)+':'+Boolean(shot.completeSurface);
     document.querySelectorAll('.ma-ci-toggle').forEach(cb=>cb.checked=layers.includes(+cb.dataset.layer));
     $('maAxes').checked=shot.axes!==false;
     if(key!==cinemaKey||shot.phase<cinemaProgress){
+      cinemaOuterMeridians(false);
       guidedTo(shot.from,false);
       if(shot.from!==shot.count)guidedTo(shot.count,true);
-      fit();
-      cinemaRadius=camera.position.distanceTo(controls.target);
+      if(shot.completeSurface){
+        cinemaRadius=cinemaFitLayer(1);
+        if(!shot.ciExpansion){fit();cinemaStartRadius=Math.max(cinemaRadius,camera.position.distanceTo(controls.target));}
+        else cinemaStartRadius=cinemaRadius;
+      }else{fit();cinemaRadius=camera.position.distanceTo(controls.target);cinemaStartRadius=cinemaRadius;}
       cinemaKey=key;
     }
     cinemaProgress=shot.phase;
     if(transition)frame(transition.start+motionMs*Math.min(1,Math.max(0,shot.phase)));
-    return cinemaRadius;
+    cinemaSurface(shot.surfaceOpacity||0);
+    if(shot.ciExpansion&&shot.reveal){
+      cinemaOuterMeridians(true);
+      const {fromLayer,toLayer,cameraT,opacity}=shot.reveal;
+      items.forEach(comp=>comp.userData.layerGroups.forEach((g,i)=>g.visible=opacity[i]>0));
+      const a=cinemaFitLayer(fromLayer),b=cinemaFitLayer(toLayer);
+      return a*Math.pow(b/a,cameraT);
+    }
+    const t=shot.phase*shot.phase*(3-2*shot.phase);
+    return cinemaStartRadius*Math.pow(cinemaRadius/cinemaStartRadius,t);
   }
   return {root,enter,leave,frame,invalidate,fit,cinemaSample,get active(){return active;},
     get diagnostics(){return {mode,model:freeModel,fixedPa,paused,time:freeTime,
@@ -7389,6 +7441,11 @@ if(cinemaMode){
       camera.position.set(radius*cp*Math.sin(shot.yaw),radius*Math.sin(shot.pitch),radius*cp*Math.cos(shot.yaw)).add(target);
       camera.lookAt(controls.target);
       syncEnergyCILines();
+      // Fade the native ribbon shaders, never scale the geometry. syncEnergyCI-
+      // Lines resets their base opacity on every frame, including subsequent shots.
+      if(shot.ciExpansion&&shot.reveal)energyCIMaterialCache.forEach((mat,i)=>{
+        if(mat)mat.uniforms.lineOpacity.value*=shot.reveal.opacity[i%LAYER_DEFS.length];
+      });
       renderer.render(scene,camera);
       ctx.drawImage(renderer.domElement,0,0,w,h);
     }

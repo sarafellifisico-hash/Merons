@@ -43,6 +43,32 @@ const gf=(mode,overrides={})=>({...foundations.find(s=>s.mode===mode),...overrid
 const ca=(name,caption,from=1,count=1,layers=[0,1],other={})=>make('builder',name,caption,{...camera(),from,count,layers,...other});
 const ri=(name,caption,mode,distance,other={})=>make('rotating',name,caption,{...camera(),mode,distance:[distance,distance],...other});
 const mass=(name,caption,n)=>make('builder',name,caption,{...camera([-.7,.8],[.35,.25],[1.12,1]),mass:n});
+// A single continuous shot reveals fixed-size native CI layers; none of the
+// Compalphas or circle radii is animated. The camera retreats logarithmically.
+const expansionNames=[
+ 'CiM · Intrameronic (white) — D = 0.464',
+ 'CM · Meronic (blue) — D = 1',
+ 'CiMo · Intramolecular (green) — D = 12',
+ 'CMo · Molecular (yellow) — D = 24',
+ 'CiEx · Intraexomolecular (orange) — D = 48',
+ 'CEx · Exomolecular (red) — D = 96'
+];
+const ease01=x=>{x=Math.min(1,Math.max(0,x));return x*x*(3-2*x);};
+function ciExpansionSample(p){
+ const progress=Math.min(1,Math.max(0,p));
+ // Hold the close view, then four gradual retreats, then hold the overview.
+ const q=Math.min(4,Math.max(0,(progress-.05)/.90*4));
+ const stage=Math.min(3,Math.floor(q)),t=q-stage;
+ const next=stage+2;
+ const opacity=Array.from({length:6},(_,i)=>i<next?1:i===next?ease01((t-.27)/.68):0);
+ return {fromLayer:next-1,toLayer:next,cameraT:ease01(t),opacity,
+  activeLayer:q===0?1:next};
+}
+const expansion=(yaw=.50,pitch=.32,zoom=1.12)=>ca(
+ 'Metalpha · CI domains','Six Interaction Circle families · increasing scale',
+ 12,12,[0,1,2,3,4,5],{seconds:20,transition:'cut',ciExpansion:true,completeSurface:true,
+ ...camera([yaw,yaw+.42],[pitch,pitch+.05],[zoom,zoom])}
+);
 const pilot=[
  card('TUIDG','Theory of the Universe of Immaterial and Dimensionless Geometry'),
  gf('space',{name:'The Universe as Immaterial Geometry',caption:'An introduction to the Meronic Model'}),
@@ -83,17 +109,32 @@ pilot.forEach((shot,i)=>{
  shot.audio={src:'audio/pilot-'+String(Math.floor(i/4)).padStart(2,'0')+'.mp3',offset:(i%4)*10,length:10};
  shot.cue={start:cue.start,end:cue.end,text:cue.text};
 });
+// Retain the earlier 32-shot cut as well as the new extended documentary.
+const originalPilot=JSON.parse(JSON.stringify(pilot));
+const assembled=pilot[29];
+assembled.completeSurface=true;
+const reveal=expansion(assembled.yaw[1],assembled.pitch[1],assembled.zoom[1]);
+pilot.splice(30,0,reveal);
+// Also attach the same reusable shot to the standalone guided build.
+const lastBuild=presets.builder.shots.at(-1);
+lastBuild.completeSurface=true;
+lastBuild.layers=[0,1];
+const buildReveal=expansion(lastBuild.yaw[1],lastBuild.pitch[1],lastBuild.zoom[1]);
+presets.builder.shots.push(buildReveal);
+presets.metalphaCI={name:'Metalpha · Formation and CI expansion',opening:'A Metalpha and its six CI families',
+ shots:[{...lastBuild,scene:'builder',transition:'cut'},buildReveal]};
 const slit=make('slit','Double Slit','Two paths · point 2 · geometric interpretation',{...camera([2.2,2.65],[.38,.42]),mode:'2'});
 const tube=make('cyclical','Cyclical Interaction in a medium','Alpha Axis oscillation · native laboratory scene',{...camera([-.63,.35],[.38,.30]),amplitude:12,frequency:.6});
 const generator=make('current','Cyclic Current','Native generator · alternating current',{...camera([.43,.9],[.32,.22]),mode:'ac',rpm:36});
-presets.documentary={name:'Documentary · Compalpha (5:20)',opening:'The Compalpha',shots:pilot};
+presets.documentary={name:'Documentary · Compalpha (5:40)',opening:'The Compalpha',shots:pilot};
+presets.original={name:'Documentary · previous cut (5:20)',opening:'The Compalpha',shots:originalPilot};
 presets.foundations={name:'Geometric Foundations · 8 scenes',opening:'Space and geometry',shots:foundations};
 presets.hornCompalpha={name:'From horn torus to Compalpha',opening:'R = r — the Alpha Component',shots:[gf('horn'),ca('Compalpha','Cα · native Meronic geometry',1,1,[0,1,2],{axes:false})]};
 presets.mixed2d={name:'Multi-scene 2D demonstration',opening:'Cyclical Interaction and Interference',shots:[card('TUIDG','The Universe as Immaterial Geometry'),...presets.diagrams.shots.map(s=>({...s,scene:'diagrams',transition:'fade'})),slit,{...slit,name:'All three screen points',mode:'all'}]};
 presets.cyclical={name:'Cyclical Interaction laboratory',opening:'Cyclical Interaction',shots:[tube,{...tube,name:'Increased amplitude',amplitude:20}]};
 presets.current={name:'Cyclic Current',opening:'Cyclic Current',shots:[generator,{...generator,name:'Direct cyclic current',mode:'dc+'}]};
 presets.slit={name:'Double Slit',opening:'Double Slit',shots:[slit,{...slit,name:'All three screen points',mode:'all'}]};
-const presetOrder=['documentary','foundations','hornCompalpha','mixed2d','rotating','builder','diagrams','cyclical','current','slit'];
+const presetOrder=['documentary','metalphaCI','original','foundations','hornCompalpha','mixed2d','rotating','builder','diagrams','cyclical','current','slit'];
 function presetShots(id){return presets[id].shots.map(s=>JSON.parse(JSON.stringify({...s,scene:s.scene||id,transition:s.transition||'cut'})));}
 const catalogue=[card('Opening title','The Universe as Immaterial Geometry'),...foundations,...presetShots('rotating'),...presetShots('builder'),mass('Meron 21','Cuboctahedral construction',21),mass('Meron 303','Meronic Cuboctahedral Network',303),...presetShots('diagrams'),tube,generator,slit];
 const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
@@ -105,10 +146,15 @@ function sample(shots,t,adjust={zoom:1,angle:0}){
  const shot=shots[index],local=t-offset,p=clamp(local/shot.seconds,0,1),ease=p*p*(3-2*p);
  const result={...shot,index,local,time:t,phase:clamp(p/.55,0,1)};
  for(const key of ['yaw','pitch','zoom','distance'])if(Array.isArray(shot[key]))result[key]=lerp(...shot[key],ease);
+ if(shot.ciExpansion){
+  result.reveal=ciExpansionSample(p);
+  result.caption=result.reveal.activeLayer===1?'CiM · CM — intrameronic and meronic circles':expansionNames[result.reveal.activeLayer];
+ }
+ if(shot.completeSurface)result.surfaceOpacity=shot.ciExpansion?1:ease01((p-.57)/.30);
  if(result.yaw!==undefined)result.yaw+=adjust.angle||0;
  if(result.zoom!==undefined)result.zoom*=adjust.zoom||1;
  return result;
 }
-const api={presets,presetOrder,presetShots,sceneNames,sceneFiles,catalogue,duration,sample};
+const api={presets,presetOrder,presetShots,sceneNames,sceneFiles,catalogue,duration,sample,ciExpansionSample};
 if(typeof module!=='undefined')module.exports=api;else root.StudioTimeline=api;
 })(typeof window!=='undefined'?window:globalThis);
