@@ -103,7 +103,7 @@
   function tangentCircleCenter(x,y,ux,uy,radius,direction){
     return [x+direction*ux*radius,y+direction*uy*radius];
   }
-  global.MeronicCore=Object.freeze({version:"1.0.0",TAU,families,diameters,distances,palettes,faceAlignedAngles,
+  global.MeronicCore=Object.freeze({version:"1.0.1",TAU,families,diameters,distances,palettes,faceAlignedAngles,
     hornPoint,hornRadial,hornSegments,hornIndexed,hornShaderAttributes,hornGLSLY,riLayerDefinitions,riColor,cuboctahedronVertices,tangentCircleCenter});
   // Scene diagnostics start before the original engine scripts. This is a
   // status signal only; it does not change or replace the existing renderer.

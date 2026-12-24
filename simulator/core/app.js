@@ -80,7 +80,7 @@
   }
   function mount(scene){
     const frame=document.createElement("iframe");
-    frame.className="scene";frame.title=workspaces.find(w=>w.scene===scene).name;frame.src="./scenes/"+scene+".html";frame.allow="fullscreen";frame.setAttribute("allowfullscreen","");
+    frame.className="scene";frame.title=workspaces.find(w=>w.scene===scene).name;frame.src="./scenes/"+scene+".html?v=1.0.1";frame.allow="fullscreen";frame.setAttribute("allowfullscreen","");
     const entry={frame,ready:false};scenes.set(scene,entry);
     frame.addEventListener("load",()=>{if(scenes.get(scene)!==entry)return;post(entry,{type:"MERONIC_PING"});syncLifecycle();});
     stage.prepend(frame);return entry;
