@@ -20,7 +20,7 @@ Direct links: #builder, #magnetism-gravity, #body-editor, #rotating, #cyclical, 
 
 Capture: the unified Record button uses the browser's screen/tab capture permission. Select the current simulator tab and stop via the toolbar. Video format depends on browser; for high-resolution renderer-only capture use the original Builder Capture mode. Ctrl+Right pauses/resumes the current scene, or pauses/resumes the active shared recording; Ctrl+Down stops shared recording. Builder-specific configurable shortcuts retain priority unless a shared recording is active. Restart and release ask for confirmation before resetting scene state. Internet is still necessary for the original external dependencies in some scenes; this is not the optional fully offline single-file edition.
 
-For future development, modify the modular files here, test the eight routes and use the original root files as an independent fallback. No scientific claims are established by the numerical tests; they check geometry equivalence only.
+For future development, modify the modular files here, test the eight routes and use the original root files as an independent fallback. If the browser cannot initialize WebGL, the workspace shows a clear diagnostic and offers links to the two non-WebGL scenes. No scientific claims are established by the numerical tests; they check geometry equivalence only.
 
 ## Source snapshot
 Root commit: 09578d2a20839b3a1433a34ca62fb47b662f3b6c.

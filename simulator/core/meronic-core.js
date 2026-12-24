@@ -105,4 +105,15 @@
   }
   global.MeronicCore=Object.freeze({version:"1.0.0",TAU,families,diameters,distances,palettes,faceAlignedAngles,
     hornPoint,hornRadial,hornSegments,hornIndexed,hornShaderAttributes,hornGLSLY,riLayerDefinitions,riColor,cuboctahedronVertices,tangentCircleCenter});
+  // Scene diagnostics start before the original engine scripts. This is a
+  // status signal only; it does not change or replace the existing renderer.
+  if(typeof document!=="undefined"&&/\/scenes\//.test(location.pathname)){
+    global.__MERONIC_SCENE_DIAGNOSTIC__="";
+    global.addEventListener("error",event=>{
+      const message=String(event.message||"");
+      if(/webgl|gl_context/i.test(message))global.__MERONIC_SCENE_DIAGNOSTIC__="webgl";
+      else if(message&&global.__MERONIC_SCENE_DIAGNOSTIC__!=="webgl")global.__MERONIC_SCENE_DIAGNOSTIC__="runtime";
+      else if(event.target?.tagName==="SCRIPT"&&/\/(scenes|vendor)\//.test(event.target.src)&&!global.__MERONIC_SCENE_DIAGNOSTIC__)global.__MERONIC_SCENE_DIAGNOSTIC__="dependency";
+    },true);
+  }
 })(globalThis);

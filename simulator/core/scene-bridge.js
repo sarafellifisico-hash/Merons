@@ -8,6 +8,7 @@
   const scene=document.body.dataset.tuidgSimulator||location.pathname.split('/').pop().replace('.html','');
   const send=(type,payload={})=>parent.postMessage({type,scene,...payload},location.origin);
   let ready=false;
+  let renderIssue="";
   let lastMode="";
   function selectedBuilderMode(){
     const selected=document.querySelector('[data-builder-mode][aria-pressed="true"]');
@@ -32,7 +33,7 @@
     if(!data||typeof data.type!=="string")return;
     if(data.type==="MERONIC_SHARED_RECORDING")window.__MERONIC_SHARED_RECORDING__=!!data.active;
     if(data.type==="MERONIC_SELECT_MODE")selectBuilderMode(data.mode);
-    if(data.type==="MERONIC_PING"&&ready)send("MERONIC_READY",{core:MeronicCore.version});
+    if(data.type==="MERONIC_PING"&&ready)send("MERONIC_READY",{core:MeronicCore.version,issue:renderIssue});
   });
   document.addEventListener("keydown",event=>{
     const t=event.target;
@@ -50,12 +51,17 @@
   },true);
   function loaded(){
     ready=true;
+    renderIssue=window.__MERONIC_SCENE_DIAGNOSTIC__||"";
+    if(document.querySelector("#fallback.visible"))renderIssue="webgl";
+    // Some foreign libraries report only a generic script error. Detect
+    // the absent 3D renderer without requesting a new WebGL context.
+    if(["builder","current"].includes(scene)&&!document.querySelector("canvas"))renderIssue=renderIssue||"renderer";
     if(scene==="builder"){
       lastMode=selectedBuilderMode();
       const nav=document.querySelector(".builder-mode-switch");
       if(nav)new MutationObserver(reportMode).observe(nav,{subtree:true,attributes:true,attributeFilter:["aria-pressed"],childList:true});
     }
-    send("MERONIC_READY",{core:MeronicCore.version});
+    send("MERONIC_READY",{core:MeronicCore.version,issue:renderIssue});
   }
   if(document.readyState==="complete")loaded();else addEventListener("load",loaded,{once:true});
 })();

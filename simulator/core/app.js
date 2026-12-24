@@ -38,6 +38,7 @@
     if(recorder?.state==="recording"){setState("Recording current selection","recording");return;}
     if(recorder?.state==="paused"){setState("Recording paused","paused");return;}
     if(!entry?.ready){setState("Loading "+active.name,"");return;}
+    if(entry.issue){setState("Renderer unavailable · "+active.name,"paused");return;}
     if(paused){setState("Scene paused","paused");return;}
     setState("Ready · "+active.name,"ready");
   }
@@ -58,8 +59,19 @@
     }
   }
   function selectMode(entry){
-    if(entry?.ready&&active.scene==="builder")post(entry,{type:"MERONIC_SELECT_MODE",mode:active.mode});
+    if(entry?.ready&&!entry.issue&&active.scene==="builder")post(entry,{type:"MERONIC_SELECT_MODE",mode:active.mode});
   }
+  function showRendererState(entry){
+    const issue=entry?.issue;
+    $("renderer-notice").hidden=!issue;
+    $("animation").disabled=!!issue;
+    if(issue){
+      $("renderer-title").textContent=issue==="webgl"?"WebGL unavailable":"Scene renderer unavailable";
+      $("renderer-message").textContent=issue==="webgl"?"This browser could not initialize the 3D renderer. Use a WebGL-enabled browser, or try the 2D workspaces below.":"The scene could not initialize. Try restarting it or opening its original simulator from More.";
+    }
+  }
+  $("open-diagrams").addEventListener("click",()=>activate("diagrams"));
+  $("open-double-slit").addEventListener("click",()=>activate("double-slit"));
   function hideVeil(){clearTimeout(loadTimeout);$("veil").hidden=true;}
   function showVeil(){
     clearTimeout(loadTimeout);$("veil").hidden=false;$("veil").lastElementChild.textContent="Loading "+active.name+"…";
@@ -79,6 +91,7 @@
     if(changed)paused=false;
     let entry=scenes.get(active.scene);
     if(!entry)entry=mount(active.scene);
+    showRendererState(entry);
     if(entry.ready){hideVeil();if(!options.fromChild)selectMode(entry);}else showVeil();
     syncLifecycle();updateUi(options.hash!==false);
     $("animation").textContent=paused?"Resume scene":"Pause scene";$("animation").setAttribute("aria-pressed",String(paused));
@@ -89,9 +102,9 @@
     if(!found)return;
     const [id,entry]=found,data=event.data;
     if(data.type==="MERONIC_READY"){
-      entry.ready=true;
+      entry.ready=true;entry.issue=data.issue||"";
       syncLifecycle();
-      if(id===active.scene){hideVeil();selectMode(entry);$("core-version").textContent="Geometry core "+data.core;status();}
+      if(id===active.scene){hideVeil();showRendererState(entry);selectMode(entry);$("core-version").textContent="Geometry core "+data.core;status();}
     }else if(data.type==="MERONIC_MODE"&&id===active.scene&&id==="builder"){
       const matching=workspaces.find(w=>w.scene==="builder"&&w.mode===data.mode);
       if(matching&&matching.id!==active.id)activate(matching.id,{fromChild:true});
@@ -101,6 +114,7 @@
   window.addEventListener("hashchange",()=>activate(location.hash.slice(1),{hash:false}));
   document.addEventListener("visibilitychange",syncLifecycle);
   $("animation").addEventListener("click",()=>{
+    if(scenes.get(active.scene)?.issue)return;
     paused=!paused;$("animation").textContent=paused?"Resume scene":"Pause scene";$("animation").setAttribute("aria-pressed",String(paused));syncLifecycle();status();
   });
   $("restart").addEventListener("click",()=>{
