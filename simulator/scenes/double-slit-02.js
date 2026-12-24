@@ -1,6 +1,7 @@
 
   (()=>{"use strict";
     const $=id=>document.getElementById(id),canvas=$("viewport"),ctx=canvas.getContext("2d",{alpha:false});
+    const cinemaMode=new URLSearchParams(location.search).has("cinema");
     const app=document.querySelector(".app"),ui={play:$("play"),resetView:$("resetView"),panelToggle:$("panelToggle"),controlPanel:$("controlPanel"),point1:$("point1"),point2:$("point2"),point3:$("point3"),pointAll:$("pointAll"),outcomeBox:$("outcomeBox"),count:$("count"),countOut:$("countOut"),amplitude:$("amplitude"),ampOut:$("ampOut"),frequency:$("frequency"),freqOut:$("freqOut"),caSimple:$("caSimple"),caRealistic:$("caRealistic"),representationInfo:$("representationInfo"),explainOpen:$("explainOpen"),explainClose:$("explainClose"),explanation:$("explanation"),ciOpacity:$("ciOpacity"),opacityOut:$("opacityOut"),showCI:$("showCI"),showEA:$("showEA"),showGrid:$("showGrid"),showWalls:$("showWalls"),autoOrbit:$("autoOrbit"),resetRows:$("resetRows"),topView:$("topView"),tip:$("tip"),statusBadge:$("statusBadge")};
     const C={white:"#e8f5fa",cyan:"#35d9ff",blue:"#58a7ff",red:"#ff5262",violet:"#bd5cff",coral:"#ff8b72",yellow:"#ffe361",green:"#79f4ad"};
     const V=(x=0,y=0,z=0)=>({x,y,z}),add=(a,b)=>V(a.x+b.x,a.y+b.y,a.z+b.z),sub=(a,b)=>V(a.x-b.x,a.y-b.y,a.z-b.z),mul=(a,s)=>V(a.x*s,a.y*s,a.z*s),dot=(a,b)=>a.x*b.x+a.y*b.y+a.z*b.z,cross=(a,b)=>V(a.y*b.z-a.z*b.y,a.z*b.x-a.x*b.z,a.x*b.y-a.y*b.x),length=a=>Math.hypot(a.x,a.y,a.z),norm=a=>{const l=length(a)||1;return mul(a,1/l)},lerp=(a,b,t)=>add(a,mul(sub(b,a),t)),clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),hexRgb=h=>{const n=parseInt(h.slice(1),16);return[n>>16,(n>>8)&255,n&255]},rgba=(h,a)=>{const q=hexRgb(h);return`rgba(${q[0]},${q[1]},${q[2]},${a})`};
@@ -15,7 +16,7 @@
     const slitOpen={s1:true,s2:true};
     let pointMode="2",caMode="simple",baseCount=4,rows=initialRows(pointMode,Number(ui.amplitude.value),Number(ui.frequency.value),baseCount),running=true,tabVisible=true,time=0,last=performance.now(),dpr=1,W=1,H=1,pointer={down:false,x:0,y:0,moved:false};
     const camera={yaw:2.20,pitch:.38,distance:26,target:V(-.3,0,0),focal:900,orthographic:false};
-    function resize(){const r=canvas.getBoundingClientRect();dpr=Math.min(devicePixelRatio||1,2);W=Math.max(320,Math.round(r.width));H=Math.max(300,Math.round(r.height));const pw=Math.round(W*dpr),ph=Math.round(H*dpr);if(canvas.width!==pw)canvas.width=pw;if(canvas.height!==ph)canvas.height=ph;ctx.setTransform(dpr,0,0,dpr,0,0);camera.focal=Math.max(500,Math.min(W,H)*1.25)}
+    function resize(){const r=canvas.getBoundingClientRect();dpr=cinemaMode?1:Math.min(devicePixelRatio||1,2);W=Math.max(320,Math.round(r.width));H=Math.max(300,Math.round(r.height));const pw=Math.round(W*dpr),ph=Math.round(H*dpr);if(canvas.width!==pw)canvas.width=pw;if(canvas.height!==ph)canvas.height=ph;ctx.setTransform(dpr,0,0,dpr,0,0);camera.focal=Math.max(500,Math.min(W,H)*1.25)}
     function basis(){if(camera.orthographic)return{pos:add(camera.target,V(0,camera.distance,0)),forward:V(0,-1,0),right:V(1,0,0),up:V(0,0,-1)};const cp=Math.cos(camera.pitch),sp=Math.sin(camera.pitch),cy=Math.cos(camera.yaw),sy=Math.sin(camera.yaw),pos=add(camera.target,V(camera.distance*cp*cy,camera.distance*sp,camera.distance*cp*sy)),forward=norm(sub(camera.target,pos)),right=norm(cross(forward,V(0,1,0))),up=norm(cross(right,forward));return{pos,forward,right,up}}
     function project(p,B=basis()){const rel=sub(p,B.pos),z=dot(rel,B.forward);if(z<.2)return null;if(camera.orthographic){const panelWidth=W>820?(ui.controlPanel.classList.contains("minimized")?72:330):0,bottomPanel=W<=820&&!ui.controlPanel.classList.contains("minimized")?332:0,usableW=W-panelWidth,usableH=H-bottomPanel,s=Math.min(usableW/24,usableH/17)*(26/camera.distance);return{x:panelWidth+usableW*.5+dot(rel,B.right)*s,y:usableH*.5-dot(rel,B.up)*s,z,s}}const s=camera.focal/z;return{x:W*.5+dot(rel,B.right)*s,y:H*.5-dot(rel,B.up)*s,z,s}}
     function line3(a,b,color,alpha=1,width=1,B=basis(),dash=[]){const A=project(a,B),D=project(b,B);if(!A||!D)return;ctx.save();ctx.beginPath();ctx.moveTo(A.x,A.y);ctx.lineTo(D.x,D.y);ctx.strokeStyle=rgba(color,alpha);ctx.lineWidth=width;ctx.setLineDash(dash);ctx.stroke();ctx.restore()}
@@ -103,6 +104,15 @@
     ui.play.addEventListener("click",()=>{running=!running;ui.play.textContent=running?"Pause CI":"Resume CI";ui.play.classList.toggle("active",running);ui.statusBadge.textContent=running?"CI running":"CI paused"});ui.resetView.addEventListener("click",()=>resetCamera(false));ui.topView.addEventListener("click",()=>resetCamera(true));ui.caSimple.addEventListener("click",()=>setCaMode("simple"));ui.caRealistic.addEventListener("click",()=>setCaMode("realistic"));
     ui.point1.addEventListener("click",()=>setPointMode("1"));ui.point2.addEventListener("click",()=>setPointMode("2"));ui.point3.addEventListener("click",()=>setPointMode("3"));ui.pointAll.addEventListener("click",()=>setPointMode("all"));ui.count.addEventListener("input",()=>{baseCount=Number(ui.count.value);ui.countOut.value=baseCount;setPointMode(pointMode)});ui.amplitude.addEventListener("input",()=>{const value=Number(ui.amplitude.value);rows.forEach(row=>row.amplitude=value);ui.ampOut.value=value+"°"});ui.frequency.addEventListener("input",()=>{const value=Number(ui.frequency.value);rows.forEach(row=>row.frequency=value);ui.freqOut.value=value.toFixed(2)+" Hz"});ui.ciOpacity.addEventListener("input",()=>{ui.opacityOut.value=Math.round(Number(ui.ciOpacity.value)*100)+"%"});
     ui.resetRows.addEventListener("click",()=>setPointMode(pointMode));addEventListener("message",event=>{if(event.data&&event.data.type==="TUIDG_TAB_ACTIVE"){tabVisible=Boolean(event.data.active);last=performance.now()}});
-    new ResizeObserver(resize).observe(canvas);resize();syncRowUI();updateOutcomeUI();setCaMode("simple");requestAnimationFrame(animate);
+    new ResizeObserver(resize).observe(canvas);resize();syncRowUI();updateOutcomeUI();setCaMode("simple");
+    if(cinemaMode){
+      window.MeronicCinema={renderAt(shot,out){
+        if(pointMode!==shot.mode)setPointMode(shot.mode);
+        if(caMode!=='simple')setCaMode('simple');
+        time=shot.time;camera.yaw=shot.yaw;camera.pitch=shot.pitch;
+        camera.distance=26*shot.zoom;camera.orthographic=false;
+        draw();out.drawImage(canvas,0,0,out.canvas.width,out.canvas.height);
+      }};
+    }else requestAnimationFrame(animate);
   })();
   

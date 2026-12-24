@@ -1,6 +1,7 @@
 
 const OrbitControls = THREE.OrbitControls;
 const cinemaMode = new URLSearchParams(location.search).has("cinema");
+let cinemaGrowthMode = false;
 
 const wrap = document.getElementById('canvas-wrap');
 const scene = new THREE.Scene();
@@ -3827,7 +3828,7 @@ function buildUniverse() {
   riAnimatedCircles = [];
 
   for(let i=0; i<currentMeronCount; i++){
-    const mg = (i===0 || (!buildInteractionActive && i < 69)) ? buildMeronGroup(i) : buildLightweightMeronGroup(i);
+    const mg = (i===0 || (!cinemaGrowthMode && !buildInteractionActive && i < 69)) ? buildMeronGroup(i) : buildLightweightMeronGroup(i);
     universeGroup.add(mg);
     meronGroups.push(mg);
   }
@@ -6444,11 +6445,14 @@ const metalphaAssembly = (() => {
   // Only the film adapter uses this deterministic sampler of the guided assembly.
   let cinemaKey = '', cinemaProgress = 0, cinemaRadius = 1;
   function cinemaSample(shot){
-    if(!active)enter();
+    if(!active){cinemaKey='';enter();}
     if(mode!=='guided')switchMode('guided');
     stopPlay();
     triadMode=shot.count-shot.from===3;
-    const key=shot.from+':'+shot.count;
+    const layers=Array.isArray(shot.layers)?shot.layers:[0,1];
+    const key=shot.from+':'+shot.count+':'+layers.join(',')+':'+(shot.axes!==false);
+    document.querySelectorAll('.ma-ci-toggle').forEach(cb=>cb.checked=layers.includes(+cb.dataset.layer));
+    $('maAxes').checked=shot.axes!==false;
     if(key!==cinemaKey||shot.phase<cinemaProgress){
       guidedTo(shot.from,false);
       if(shot.from!==shot.count)guidedTo(shot.count,true);
@@ -7353,16 +7357,36 @@ function refreshPresentationFrame(){
 window.addEventListener('resize',refreshPresentationFrame);
 syncPairUI();
 if(cinemaMode){
+  let cinemaGrowthPose=null;
   window.MeronicCinema = {
     renderAt(shot,ctx){
       const w=ctx.canvas.width,h=ctx.canvas.height;
       if(renderer.domElement.width!==w||renderer.domElement.height!==h){
         renderer.setSize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix();
       }
-      const radius=metalphaAssembly.cinemaSample(shot)*shot.zoom;
-      const cp=Math.cos(shot.pitch);
-      controls.target.set(0,0,0);
-      camera.position.set(radius*cp*Math.sin(shot.yaw),radius*Math.sin(shot.pitch),radius*cp*Math.cos(shot.yaw));
+      let baseRadius,target;
+      if(shot.mass){
+        if(metalphaAssembly.active)metalphaAssembly.leave();
+        const mass=THREE.MathUtils.clamp(Math.round(shot.mass),1,MAX_MERON_COUNT);
+        if(!cinemaGrowthMode||mass!==currentMeronCount){
+          cinemaGrowthMode=true;
+          currentMeronCount=mass;currentInterMeronDist=0;
+          document.querySelectorAll('.layer-toggle').forEach(cb=>cb.checked=false);
+          document.getElementById('showVectors').checked=false;
+          document.getElementById('showLabels').checked=false;
+          document.getElementById('showEdges').checked=true;
+          document.getElementById('showFaces').checked=true;
+          buildUniverse();universeGroup.visible=true;
+          const pose=getCurrentStructureCameraPose();
+          cinemaGrowthPose={target:pose.target.clone(),radius:pose.position.distanceTo(pose.target)};
+        }
+        target=cinemaGrowthPose.target;baseRadius=cinemaGrowthPose.radius;
+      }else{
+        baseRadius=metalphaAssembly.cinemaSample(shot);target=new THREE.Vector3();
+      }
+      const radius=baseRadius*shot.zoom,cp=Math.cos(shot.pitch);
+      controls.target.copy(target);
+      camera.position.set(radius*cp*Math.sin(shot.yaw),radius*Math.sin(shot.pitch),radius*cp*Math.cos(shot.yaw)).add(target);
       camera.lookAt(controls.target);
       syncEnergyCILines();
       renderer.render(scene,camera);

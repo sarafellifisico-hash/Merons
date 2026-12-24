@@ -285,10 +285,11 @@
 
         // ----- ORIGINAL 3D SCENE 100% - NO DISTORTION -----
         const scene = new THREE.Scene(); scene.background = new THREE.Color(0x020208);
+        const cinemaMode = new URLSearchParams(location.search).has("cinema");
         const camera = new THREE.PerspectiveCamera(40, window.innerWidth/window.innerHeight, 0.1, 1000); camera.position.set(-18.4,16.5,25.3);
         const mobileRenderer = window.matchMedia('(max-width: 800px), (pointer: coarse)').matches;
         const renderer = new THREE.WebGLRenderer({antialias:!mobileRenderer, powerPreference:'high-performance'});
-        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, mobileRenderer ? 1.25 : 1.75));
+        renderer.setPixelRatio(cinemaMode ? 1 : Math.min(window.devicePixelRatio || 1, mobileRenderer ? 1.25 : 1.75));
         renderer.setSize(window.innerWidth,window.innerHeight);
         renderer.shadowMap.enabled=true;
         document.body.appendChild(renderer.domElement);
@@ -1315,7 +1316,7 @@
         window.addEventListener('focus', resetAnimationClock);
 
         function animate(frameTime){
-            requestAnimationFrame(animate);
+            if(!cinemaMode)requestAnimationFrame(animate);
             if(webglContextLost || !hostTabActive) return;
             const currentTime=(Number.isFinite(frameTime) ? frameTime : performance.now())*0.001;
             const elapsedSinceFrame = currentTime - lastFrameTime;
@@ -1399,11 +1400,25 @@
 
             controls.update(); renderer.render(scene,camera); 
         } 
-        animate();
+        if(cinemaMode){
+            const cinemaTarget=controls.target.clone(),cinemaRadius=camera.position.distanceTo(cinemaTarget);
+            controls.enableDamping=false;controls.autoRotate=false;
+            window.MeronicCinema={renderAt(shot,out){
+                const w=out.canvas.width,h=out.canvas.height;
+                if(renderer.domElement.width!==w||renderer.domElement.height!==h){renderer.setSize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix();}
+                const r=cinemaRadius*shot.zoom,p=shot.pitch,y=shot.yaw;
+                controls.target.copy(cinemaTarget);
+                camera.position.set(r*Math.cos(p)*Math.sin(y),r*Math.sin(p),r*Math.cos(p)*Math.cos(y)).add(cinemaTarget);
+                camera.lookAt(cinemaTarget);amplitude=shot.amplitude*Math.PI/180;frequency=shot.frequency;
+                envelopeAtChange=1;gammaDamping=0;oscillationPhase=2*Math.PI*frequency*shot.time;
+                const now=performance.now();lastFrameTime=now*.001;
+                animate(now);out.drawImage(renderer.domElement,0,0,w,h);
+            }};
+        }else animate();
         window.addEventListener('resize',()=>{
             camera.aspect=window.innerWidth/window.innerHeight;
             camera.updateProjectionMatrix();
-            renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, mobileRenderer ? 1.25 : 1.75));
+            renderer.setPixelRatio(cinemaMode ? 1 : Math.min(window.devicePixelRatio || 1, mobileRenderer ? 1.25 : 1.75));
             renderer.setSize(window.innerWidth,window.innerHeight);
             resetAnimationClock();
         });

@@ -1,12 +1,13 @@
 
     import * as THREE from 'three';
     import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+    const cinemaMode=new URLSearchParams(location.search).has("cinema");
     const host=document.querySelector('#scene'),scene=new THREE.Scene();scene.background=new THREE.Color(0x030609);scene.fog=new THREE.FogExp2(0x030609,.018);
     // Overview frames the cutaway housing and centered instrument panel.
     const INITIAL_VIEW={position:[10.5,7.2,22.8],target:[0,-1.6,.4]};
     const camera=new THREE.PerspectiveCamera(40,innerWidth/innerHeight,.1,100);
     camera.position.fromArray(INITIAL_VIEW.position);
-    const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(innerWidth,innerHeight);renderer.outputColorSpace=THREE.SRGBColorSpace;host.append(renderer.domElement);
+    const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(cinemaMode?1:Math.min(devicePixelRatio,2));renderer.setSize(innerWidth,innerHeight);renderer.outputColorSpace=THREE.SRGBColorSpace;host.append(renderer.domElement);
     const controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.target.fromArray(INITIAL_VIEW.target);controls.minDistance=8;controls.maxDistance=48;
     function restoreOverview(){
       // Flush pending orbit motion before applying the shared initial pose.
@@ -335,7 +336,7 @@
       if(distance<=half-edge)return 1;
       const t=(half-distance)/edge;return t*t*(3-2*t);
     }
-    function animate(now){requestAnimationFrame(animate);const dt=Math.min((now-last)/1000,.05);last=now;if(running){magnets.rotation.x+=rpm*Math.PI*2/60*dt}
+    function animate(now){if(!cinemaMode)requestAnimationFrame(animate);const dt=Math.min((now-last)/1000,.05);last=now;if(running){magnets.rotation.x+=rpm*Math.PI*2/60*dt}
       // Geometric visualization rule: a narrow window around each passage through XZ.
       // No longitudinal lag: both long bars pass all twelve positions at the same angle.
       const phase=magnets.rotation.x,carrier=Math.sin(phase);
@@ -352,6 +353,19 @@
       const brightness=Math.min(1,outputPulse*2.8);
       glassMat.emissiveIntensity=brightness*4;glow.intensity=brightness*8;halo.material.opacity=brightness*.8;
       drawMeter(outputVoltage);
-      controls.update();updateMeterFacing();faceFluxArrows();renderer.render(scene,camera)}requestAnimationFrame(animate);
+      controls.update();updateMeterFacing();faceFluxArrows();renderer.render(scene,camera)}
+    if(cinemaMode){
+      const target=new THREE.Vector3().fromArray(INITIAL_VIEW.target),distance=camera.position.distanceTo(target);
+      controls.enableDamping=false;
+      window.MeronicCinema={renderAt(shot,out){
+        const w=out.canvas.width,h=out.canvas.height;
+        if(renderer.domElement.width!==w||renderer.domElement.height!==h){renderer.setSize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix();}
+        const r=distance*shot.zoom,p=shot.pitch,y=shot.yaw;
+        controls.target.copy(target);camera.position.set(r*Math.cos(p)*Math.sin(y),r*Math.sin(p),r*Math.cos(p)*Math.cos(y)).add(target);
+        camera.lookAt(target);running=true;mode.value=shot.mode;rpm=shot.rpm||36;
+        magnets.rotation.x=shot.time*rpm*Math.PI*2/60;
+        const now=performance.now();last=now;animate(now);out.drawImage(renderer.domElement,0,0,w,h);
+      }};
+    }else requestAnimationFrame(animate);
     addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
   
