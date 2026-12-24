@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<script src="../core/meronic-core.js"></script>
+
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Double Slit and the Geometric Mesh of Compalphas — Light Interference Without Waves or Particles</title>
+  <meta name="description" content="An interactive geometric account of double-slit interference through connected Compalphas and Cyclic Interaction.">
+  <link rel="stylesheet" href="./double-slit-01.css">
+<link rel="stylesheet" href="../core/mobile-controls.css">
+<link rel="stylesheet" href="./double-slit-02.css"><link rel="stylesheet" href="./double-slit-03.css"><link rel="stylesheet" href="../core/scene.css">
+</head>
+<body data-tuidg-simulator="double-slit">
+  <main class="app">
+    <canvas id="viewport" aria-label="Interactive double-slit scene with oscillating Compalphas"></canvas>
+    <header class="titlebar"><div><h1>Double Slit and the Geometric Mesh of Compalphas</h1><p class="subtitle">Light interference without waves or particles</p></div><div class="badge" id="statusBadge">CI running</div></header>
+    <div class="tip" id="tip"><button class="auto-indicator" type="button" aria-label="Show camera instructions" aria-expanded="false">ⓘ Camera</button><div class="auto-content">Drag to rotate the camera and use the wheel to zoom. Use <strong>Top view</strong> for an orthographic view without 3D perspective.</div></div>
+    <aside class="panel" id="controlPanel" aria-label="Scene controls">
+      <div class="panel-head"><div class="panel-copy"><strong>Cyclical Interaction</strong><small>And Its Oscillatory Interference</small></div><button class="panel-toggle" id="panelToggle" type="button" aria-label="Minimize controls" aria-expanded="true">−</button></div>
+      <div class="panel-scroll">
+        <section class="group"><button id="explainOpen" class="wide-button" type="button">Read the presentation text</button></section>
+        <section class="group"><h2 class="group-title">Animation and camera</h2><div class="buttons"><button id="play" class="active" type="button">Pause CI</button><button id="resetView" type="button">Initial view</button></div></section>
+        <section class="group"><h2 class="group-title">Points on the screen</h2><div class="buttons"><button id="point1" type="button">Point 1</button><button id="point2" class="active" type="button">Point 2</button></div><div class="buttons" style="margin-top:7px"><button id="point3" type="button">Point 3</button><button id="pointAll" type="button">All</button></div><div class="selection" id="outcomeBox" aria-live="polite" style="margin:8px 0 0">Point 2 · Amplification: S1 No. 4 meets S2 No. 4.</div></section>
+        <section class="group"><h2 class="group-title">Slits</h2><div class="checks"><label class="check"><input id="openS1" type="checkbox" checked> S1 open</label><label class="check"><input id="openS2" type="checkbox" checked> S2 open</label></div><div class="field"><label>Slit separation <output id="slitGapOut">3.0</output></label><input id="slitGap" type="range" min="1.2" max="6" step="0.1" value="3"></div><div class="field"><label>Slits to screen <output id="screenDistanceOut">13.4</output></label><input id="screenDistance" type="range" min="7" max="20" step="0.1" value="13.4"></div></section>
+        <section class="group"><h2 class="group-title">Number of Ca</h2>
+          <div class="field"><label><span>Final number in the reference row</span><output id="countOut">4</output></label><input id="count" type="range" min="1" max="6" step="1" value="4"></div>
+          <div class="field"><label><span>Master amplitude — Ca S0</span><output id="ampOut">8°</output></label><input id="amplitude" type="range" min="0" max="70" step="1" value="8"></div>
+          <div class="field"><label><span>Master frequency — Ca S0</span><output id="freqOut">6 Hz</output></label><input id="frequency" type="range" min="0.10" max="12.00" step="0.1" value="6"></div>
+        </section>
+        <section class="group"><h2 class="group-title">Ca representation</h2><div class="buttons"><button id="caSimple" class="active" type="button">Simplified · 12 meridians</button><button id="caRealistic" type="button">Realistic · Metalpha mesh</button></div><div class="selection" id="representationInfo" style="margin:8px 0 0">The oscillating toroid is shown with twelve local meridians.</div></section>
+        <section class="group"><h2 class="group-title">Visualization</h2><div class="field"><label><span>IC opacity</span><output id="opacityOut">50%</output></label><input id="ciOpacity" type="range" min="0.03" max="1.00" step="0.01" value="0.50"></div><div class="checks" style="margin-top:10px"><label class="check"><input id="showCI" type="checkbox" checked> Interaction Circles</label><label class="check"><input id="showEA" type="checkbox" checked> Alpha Axes</label><label class="check"><input id="showGrid" type="checkbox" checked> Three-dimensional grid</label><label class="check"><input id="showWalls" type="checkbox" checked> Slits and screen</label><label class="check"><input id="autoOrbit" type="checkbox"> Automatic camera rotation</label></div></section>
+        <section class="group"><div class="buttons"><button id="resetRows" type="button">Restore rows</button><button id="topView" type="button">Top view</button></div></section>
+      </div>
+    </aside>
+    <div id="explanatoryLayer" class="explanatory-layer">
+      <div id="expBox1" class="exp-box" style="left:36%;top:6%"><button class="auto-indicator" type="button" aria-label="Show Point 1 explanation" title="Point 1 · Attenuation" aria-expanded="false">1</button><div class="auto-content"><h5 class="att">POINT 1 — ATTENUATION</h5><p>At this point the orders from S1 and S2 arrive with opposite parity. Same Compalpha is forced +10° EA up by one row and -10° EA down by the other. Opposite → attenuation / cancellation.</p></div></div>
+      <div id="expBox2" class="exp-box" style="left:51%;top:6%"><button class="auto-indicator" type="button" aria-label="Show Point 2 explanation" title="Point 2 · Amplification" aria-expanded="false">2</button><div class="auto-content"><h5 class="amp">POINT 2 — AMPLIFICATION</h5><p>At this point orders arrive with same parity from S1 and S2. Same Compalpha is forced +10° up by both rows (or both down). Concordance → amplification / reinforcement.</p></div></div>
+      <div id="expBox3" class="exp-box" style="left:66%;top:6%"><button class="auto-indicator" type="button" aria-label="Show Point 3 explanation" title="Point 3 · Attenuation" aria-expanded="false">3</button><div class="auto-content"><h5 class="att">POINT 3 — ATTENUATION</h5><p>Mirrored from Point 1, opposite parity again. +10° up vs -10° down on the same Alpha Point. Mismatch → cancellation.</p></div></div>
+      <svg id="expArrows" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none"><g id="arrowLines"></g><defs><marker id="arrowHeadBlue" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L0,6 L6,3 z" fill="rgba(100,170,255,.9)"/></marker><marker id="arrowHeadPink" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L0,6 L6,3 z" fill="rgba(255,138,241,.9)"/></marker></defs></svg>
+    </div>
+    <div class="legend" aria-label="Legend"><button class="auto-indicator" type="button" aria-label="Show legend" aria-expanded="false">Legend</button><div class="auto-content"><span style="--c:#58a7ff">AA from S1</span><span style="--c:#ff5262">AA from S2</span><span style="--c:#ff5262">Alpha Point</span><span style="--c:#58a7ff">IC from S1</span><span style="--c:#ff6a76">IC from S2</span></div></div>
+    <section class="explanation" id="explanation" role="dialog" aria-modal="true" aria-labelledby="explanationTitle">
+      <div class="explanation-head"><div><h2 id="explanationTitle">The Double Slit and the Geometric Mechanism of Cyclic Interaction</h2><p>Explanatory narrative for the interactive presentation</p></div><button class="explanation-close" id="explainClose" type="button">Close</button></div>
+      <div class="explanation-body"><article>
+        <h3>The problem behind the pattern</h3>
+        <p>For more than a century, the double-slit experiment has been presented as a demonstration of so-called wave-particle duality. Light would produce interference because it behaves as a wave during propagation, yet it would be detected as a particle when it reaches the screen. In some interpretations, a single photon would pass through both slits or interfere with itself.</p>
+        <p>This description correctly predicts where the bright and dark bands will appear. It does not, however, display a physical mechanism explaining how this happens. What exists between the source, the slits, and the screen? What actually oscillates? How is an oscillation transmitted from one point to another? And how can something be both a localized particle and a wave distributed through space?</p>
+        <h3>A geometric alternative</h3>
+        <p>The Meronic Model proposes a different answer. It would not be necessary to assign a dual nature to light or imagine an entity that mysteriously alternates between wave and particle. Interference could be understood as the result of the oscillations of structures that are geometrically real within the model: the Compalphas.</p>
+        <p>Each Compalpha, or Ca, is a toroidal structure composed of an Alpha Point, an Alpha Axis, an Alpha Plane, and its Interaction Circles. These circles connect each Compalpha to neighboring Compalphas, forming a continuous mesh capable of transmitting Cyclic Interaction.</p>
+        <h3>From S0 to the two slits</h3>
+        <p>In this presentation, the Ca located at S0 acts as the pacemaker. When its Alpha Axis begins to oscillate, that oscillation is not carried by a tiny particle that leaves the source and travels through empty space. It is transmitted from Compalpha to Compalpha through the geometric connections between them.</p>
+        <p>The intermediate Ca receives the oscillation from S0 and transmits it to the Compalphas positioned at slits S1 and S2. From these two slits, two connected rows extend in straight lines toward the screen.</p>
+        <p>The animation uses only a few Compalphas so that the mechanism remains visible. In a real situation, according to the Meronic Model, an immensely greater number of these structures would fill the entire path. The displayed rows therefore do not represent trajectories of isolated particles, but a small sample of a much larger geometric mesh.</p>
+        <h3>Mirrored oscillation</h3>
+        <p>The fundamental rule of transmission is oscillatory mirroring. When the Alpha Axis of one Compalpha tilts in one direction, the Alpha Axis of the following Compalpha tilts in the opposite direction. If the first oscillates to minus ten degrees, the next oscillates to plus ten degrees. The third repeats the oscillatory orientation of the first, the fourth repeats that of the second, and so on.</p>
+        <p>The succession of Compalphas therefore creates an alternation between even and odd positions. This alternation preserves the oscillatory relationship along each row.</p>
+        <h3>What happens at the screen</h3>
+        <p>The result observed on the screen depends on the number of Compalphas contained in each path. The geometric distance between each slit and a particular point on the screen determines how many Compalphas are required to complete that row. A longer path contains one additional Compalpha relative to the shorter path.</p>
+        <p>At point 1, one row reaches the screen with an even number and the other with an odd number. Consequently, the two Alpha Axes arrive at the same Alpha Point with opposite oscillatory orientations. While one AA tilts upward, the other tilts downward. This opposition reduces the resulting amplitude of Cyclic Interaction, producing a point of attenuation.</p>
+        <p>At point 2, located symmetrically in relation to the two slits, the paths have the same length. Both rows contain the same number and the same parity of Compalphas. Their Alpha Axes reach the coincidence point with the same oscillatory orientation. The two contributions become concordant and the resulting amplitude is amplified. In the visualization, the AA produced by amplification appears violet, combining the blue and red used to distinguish the contributions from S1 and S2.</p>
+        <p>At point 3, the relationship observed at point 1 is reversed. The row originating at the other slit now follows the longer path and receives the additional Compalpha. Once again, an even number meets an odd number. The Alpha Axes oscillate in opposite directions and produce another attenuation.</p>
+        <p class="rule"><strong>Points 1 and 3:</strong> different parities produce oscillatory opposition and attenuation.<br><strong>Point 2:</strong> equal parities produce oscillatory concordance and amplification.</p>
+        <p>The presentation allows the number of Compalphas to be increased or decreased without changing this relationship. When the reference-row quantity changes, the other row is recalculated automatically. At the central point, both quantities remain equal. At the lateral points, the row corresponding to the longer path receives one additional Compalpha.</p>
+        <h3>From three points to interference fringes</h3>
+        <p>In a true sea of Compalphas, these relationships would not occur at only three points. They would repeat continuously across the entire screen. At every position, the distances to S1 and S2 would be slightly different, gradually changing the oscillatory relationship between the two rows.</p>
+        <p>Some points would display almost complete concordance. Others would display almost complete opposition. Between them would lie every intermediate degree of amplification and attenuation. This amplitude gradient would be projected onto the screen as the succession of bright and dark bands known as the interference pattern.</p>
+        <p>The bands, in this interpretation, would not be produced by abstract sinusoidal waves passing through one another, nor by particles mysteriously interfering with themselves. They would be the macroscopic manifestation of the oscillatory relationships among countless interconnected Compalphas.</p>
+        <h3>What the two representations show</h3>
+        <p>The simplified mode shows each oscillating Compalpha as a compact local toroid with twelve meridian lines, making concordance and opposition easy to observe. In realistic mode, every numbered position is represented by a complete Metalpha Meron mesh. Each Metalpha contains twelve Compalpha structures oriented at the twelve vertices of a cuboctahedron, reproducing the intermediate geometric mesh used in the Cyclical Interaction presentation. The S1 ensemble is blue, the S2 ensemble is red, and the highly translucent meshes overlap freely without pair-by-pair CI sizing while preserving the mirrored oscillatory sequence.</p>
+        <h3>The purpose of the simulation</h3>
+        <p>This simulation is not intended to reproduce the actual number of Compalphas presupposed by the model. Its purpose is to make the proposed mechanism visible: the oscillation begins at S0, is transmitted to the intermediate Ca, divides geometrically at S1 and S2, travels through alternating rows, and coincides again at the screen.</p>
+        <p>What we call interference would, in this interpretation, be the relationship between oscillations that reach the same point by different paths. When they arrive in concordance, the amplitude is amplified. When they arrive in opposition, the amplitude is attenuated or, at the limit, canceled.</p>
+        <p>In this way, the Meronic Model replaces wave-particle duality with a continuous geometric mechanism. Light would not need to be a particle at one moment and a wave at another. What propagates would be Cyclic Interaction: an oscillation transmitted through a continuous mesh of connected Compalphas.</p>
+        <p>The double slit would therefore cease to be a demonstration of an incomprehensible behavior of nature and become the observable manifestation of an invisible geometric organization.</p>
+        <p>This presentation does not, by itself, constitute experimental proof of the existence of Compalphas. It shows that, once the structure proposed by the Meronic Model is admitted, it becomes possible to formulate a visual, continuous, and causal mechanism for the formation of the interference pattern—without resorting to the idea of an entity that must simultaneously be a wave and a particle.</p>
+      </article></div>
+    </section>
+    <button id="explanationIndicator" type="button" aria-label="Open presentation explanation" title="Open presentation explanation">ⓘ Guide</button>
+  </main>
+  <script src="./double-slit-01.js"></script>
+  <script src="./double-slit-02.js"></script>
+<script src="../core/scene-bridge.js"></script>
+</body>
+</html>

@@ -1,0 +1,628 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script src="../core/meronic-core.js"></script>
+
+<script>
+(() => {
+  const nativeRAF = window.requestAnimationFrame.bind(window);
+  let paused = false;
+  window.requestAnimationFrame = callback => {
+    const runner = time => paused ? nativeRAF(runner) : callback(time);
+    return nativeRAF(runner);
+  };
+  addEventListener('message', event => {
+    if (event.data?.type === 'TUIDG_TAB_ACTIVE') {
+      paused = !event.data.active;
+      dispatchEvent(new CustomEvent('tuidg-tab-activity'));
+    }
+  });
+})();
+</script>
+<meta charset="UTF-8">
+<meta name="application-mode" content="offline-standalone">
+<!-- Self-contained offline edition: no network connection or local server required. -->
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Meronic Builder — Offline Standalone (Up to 303)</title>
+<script id="offline-tailwind" src="../vendor/tailwind-3.4.17.js"></script>
+
+<link rel="stylesheet" id="offline-embedded-fonts" href="./builder-01.css">
+<script>
+  tailwind.config = {
+    theme: {
+      extend: {
+        fontFamily: {
+          sans: ['"Instrument Sans"', 'system-ui', 'Inter', 'sans-serif'],
+          mono: ['"Fragment Mono"', 'ui-monospace', 'monospace'],
+        },
+        colors: {
+          ink: '#020208', panel: '#0e131d', panel2: '#151c29', stroke: '#243044',
+          soft: '#a6b2ca', mute: '#71829f', triA: '#ff6b6b', triB: '#6bff8a',
+          triC: '#6bafff', triD: '#ffe06b',
+        }
+      }
+    }
+  }
+</script>
+<link rel="stylesheet" href="./builder-02.css">
+<link rel="stylesheet" href="./builder-03.css">
+
+<link rel="stylesheet" href="./builder-04.css">
+<link rel="stylesheet" href="../core/mobile-controls.css">
+<link rel="stylesheet" href="./builder-05.css">
+<link rel="stylesheet" href="./builder-06.css">
+<link rel="stylesheet" href="./builder-07.css">
+
+<link rel="stylesheet" href="./builder-08.css">
+<link rel="stylesheet" href="../core/scene.css">
+</head>
+<body data-tuidg-simulator="builder">
+<div id="canvas-wrap"></div>
+<div id="triadDistanceLabel" aria-label="Rotating Interaction distance">
+  <button type="button" class="distance-stage" data-distance-stage="md" title="Meronic Distance">Md · 1</button>
+  <button type="button" class="distance-stage" data-distance-stage="mod" title="Molecular Distance">Mod · 24</button>
+  <button type="button" class="distance-stage" data-distance-stage="exd" title="Exomolecular Distance">Exd · 96</button>
+  <button type="button" id="topStructuresToggle" class="distance-stage structures-toggle" title="Hide or show the Metalpha structures">Hide Structures</button>
+</div>
+<section id="comparisonOverlay" aria-hidden="true" aria-label="Stable Meronic Isomer comparison workspace">
+  <div class="comparison-grid" aria-live="polite">
+    <article class="comparison-cell active" data-comparison-cell="0"><div class="comparison-cell-header"><div class="comparison-cell-title">Stable Isomer A</div><div class="comparison-cell-meta">Waiting for structure</div></div></article>
+    <article class="comparison-cell" data-comparison-cell="1"><div class="comparison-cell-header"><div class="comparison-cell-title">Stable Isomer B</div><div class="comparison-cell-meta">Waiting for structure</div></div></article>
+    <article class="comparison-cell" data-comparison-cell="2"><div class="comparison-cell-header"><div class="comparison-cell-title">Stable Isomer C</div><div class="comparison-cell-meta">Waiting for structure</div></div></article>
+    <article class="comparison-cell" data-comparison-cell="3"><div class="comparison-cell-header"><div class="comparison-cell-title">Stable Isomer D</div><div class="comparison-cell-meta">Waiting for structure</div></div></article>
+  <button id="comparisonResizeHandle" class="comparison-resize-handle" type="button" aria-label="Resize the four comparison viewports. Current division: 50 percent horizontally and 50 percent vertically." title="Drag in any direction to resize the four viewports. Double-click to restore equal sizes.">
+    <svg viewBox="0 0 28 28" aria-hidden="true">
+      <path d="M14 2v24M2 14h24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+      <path d="m14 1-3.3 4.2h6.6L14 1Zm0 26 3.3-4.2h-6.6L14 27ZM1 14l4.2 3.3v-6.6L1 14Zm26 0-4.2-3.3v6.6L27 14Z" fill="currentColor"/>
+      <rect x="10.2" y="10.2" width="7.6" height="7.6" rx="1.7" fill="#10233b" stroke="currentColor" stroke-width="1.2"/>
+    </svg>
+  </button>
+  </div>
+  <div class="comparison-toolbar">
+    <div id="comparisonToolbarStatus" class="comparison-toolbar-status">Stable Meronic Isomers</div>
+    <button id="comparisonSyncQuick" type="button">Linked cameras</button>
+    <button id="comparisonResetQuick" type="button">Reset views</button>
+    <button id="comparisonExitQuick" type="button">Exit comparison</button>
+  </div>
+</section>
+
+<nav id="mechanismBridge" aria-label="Interactive mechanisms">
+  <p class="bridge-eyebrow">The universe's interactive mechanisms</p>
+  <p class="bridge-copy">Continue from meronic connections to the Cyclic Interaction between Compalphas.</p>
+  <a
+    class="bridge-link"
+    href="../../IC-com-Filtros-PV-PH-PO.html"
+    target="_blank"
+    rel="noopener"
+    title="Open Cyclic Interaction in a new tab"
+  >
+    <span>Explore Cyclic Interaction</span>
+    <span class="bridge-arrow" aria-hidden="true">↗</span>
+  </a>
+</nav>
+
+<section id="pairNotes" hidden aria-live="polite"></section>
+<button id="panelEdgeZone" type="button" aria-controls="panel" aria-expanded="true" aria-label="Open controls" title="Open controls"><span class="edge-plus" aria-hidden="true">+</span><span>Controls</span></button>
+<aside id="panel" aria-label="Meronic Builder controls">
+  <button id="toggleBtn" title="Minimize control panel" aria-label="Minimize control panel" aria-expanded="true">−</button>
+
+  <header class="panel-header">
+    <div class="panel-title">Meronic Builder</div>
+    <div class="panel-subtitle">From the Metalpha Meron to Meron 303</div>
+  </header>
+
+  <div class="builder-mode-switch" role="group" aria-label="Meronic Builder mode">
+    <button type="button" class="builder-mode-button active" data-builder-mode="build" aria-label="Meronic Builder" aria-pressed="true"><span>Meronic</span><span>Builder</span></button>
+    <button type="button" class="builder-mode-button" data-builder-mode="magnet-gravity" aria-label="Magnetism Gravity" aria-pressed="false"><span>Magnetism</span><span>Gravity</span></button>
+  </div>
+  <div class="global-ci-width">
+    <label for="globalCIWidth">CI line thickness <output id="globalCIWidthValue" for="globalCIWidth" class="mono">0.80×</output></label>
+    <input type="range" id="globalCIWidth" min="0.8" max="1.4" step="0.05" value="0.8" autocomplete="off" aria-valuetext="0.80 times" title="Adjust CI line widths without changing their geometric diameters">
+  </div>
+  <nav class="panel-tabs" role="tablist" aria-label="Control categories">
+    <div class="panel-nav-group" role="presentation"><div class="panel-nav-label" aria-hidden="true">Structures</div><div class="panel-nav-row" role="presentation"><button class="panel-tab active" type="button" role="tab" aria-selected="true" aria-controls="panel-build" data-panel-tab="build">Build</button>
+      <button class="panel-tab" type="button" role="tab" aria-selected="false" aria-controls="panel-compare" data-panel-tab="compare">Compare</button>
+      <button class="panel-tab" type="button" role="tab" aria-selected="false" aria-controls="panel-forces" data-panel-tab="forces">Forces</button></div></div>
+    <div class="panel-nav-group" role="presentation"><div class="panel-nav-label" aria-hidden="true">Experiments</div><div class="panel-nav-row" role="presentation"><button class="panel-tab" type="button" role="tab" aria-selected="false" aria-controls="panel-metalpha-assembly" data-panel-tab="metalpha-assembly">Build a Metalpha</button>
+      <button class="panel-tab" type="button" role="tab" aria-selected="false" aria-controls="panel-compalpha-lab" data-panel-tab="compalpha-lab">Assembly Lab</button>
+      <button class="panel-tab" type="button" role="tab" aria-selected="false" aria-controls="panel-interaction" data-panel-tab="interaction">Interaction</button></div></div>
+    <div class="panel-nav-group" role="presentation"><div class="panel-nav-label" aria-hidden="true">Display & capture</div><div class="panel-nav-row" role="presentation"><button class="panel-tab" type="button" role="tab" aria-selected="false" aria-controls="panel-view" data-panel-tab="view">View</button>
+      <button class="panel-tab" type="button" role="tab" aria-selected="false" aria-controls="panel-capture" data-panel-tab="capture">Capture</button></div></div>
+  </nav>
+
+  <div class="panel-inner">
+      <div class="control-card" id="sharedMeronCard">
+        <label class="sec-title" for="meronMassInput">Meronic mass · 1–303</label>
+        <div class="mass-stepper"><button id="meronMassPrev" type="button" aria-label="Previous Meron" title="Previous Meron">−</button><input id="meronMassInput" type="number" min="1" max="303" step="1" value="1" inputmode="numeric" aria-label="Number of Metalphas"><button id="meronMassNext" type="button" aria-label="Next Meron" title="Next Meron">+</button></div>
+        <details id="meronPicker" class="meron-picker">
+          <summary><span>Browse all masses</span><span class="meron-summary-value" id="meronCountVal">1 Meron</span></summary>
+          <div id="meronCountContainer" class="grid"></div>
+        </details>
+        <div class="meron-info" id="meronInfo">Metalpha Meron (12 Ca) – Mass 1</div>
+      </div>
+<div id="localDistanceControls" class="control-card" hidden><div class="sec-title">Interaction distance</div><div class="local-distance-row" role="group" aria-label="Interaction distance"><button type="button" class="force-action distance-stage" data-distance-stage="md">Md · 1</button><button type="button" class="force-action distance-stage" data-distance-stage="mod">Mod · 24</button><button type="button" class="force-action distance-stage" data-distance-stage="exd">Exd · 96</button></div><button type="button" id="localStructuresToggle" class="force-action mt-2" style="width:100%">Hide Structures</button></div>
+    <section id="panel-build" class="panel-pane active" role="tabpanel" data-panel-pane="build">
+
+
+      <div class="control-card">
+        <div class="sec-title">Interaction distances</div>
+        <div class="force-action-grid" role="group" aria-label="Build interaction circles">
+          <button type="button" id="buildCIParticipating" class="force-action" aria-pressed="false">Participating CI</button>
+          <button type="button" id="buildCIManual" class="force-action active" aria-pressed="true">All CI / manual</button>
+        </div>
+        <div class="force-action-grid mt-2">
+          <button type="button" id="buildCICycle" class="force-action" aria-pressed="false">Auto cycle</button>
+          <button type="button" id="buildCIFit" class="force-action">Fit view</button>
+        </div>
+        <div id="buildCIStatus" class="panel-note mt-2" aria-live="polite">Choose Md, Mod or Exd above to display the participating circles for the selected Meron.</div>
+      </div>
+      <div class="control-card" id="buildManualCICard">
+        <div class="sec-title" id="circleTypesTitle">Circle Types and Diameters</div>
+        <div class="compact-checks">
+          <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" class="check layer-toggle" data-layer="0" checked><span><span class="legend-dot" style="background:#ffffff"></span>IMC · D 0.464</span></label>
+          <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" class="check layer-toggle" data-layer="1" checked><span><span class="legend-dot" style="background:#1761ff"></span>MC · D 1</span></label>
+          <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" class="check layer-toggle" data-layer="2" checked><span><span class="legend-dot" style="background:#00ff30"></span>IMoC · D 12</span></label>
+          <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" class="check layer-toggle" data-layer="3" checked><span><span class="legend-dot" style="background:#ffff00"></span>MoC · D 24</span></label>
+          <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" class="check layer-toggle" data-layer="4" checked><span><span class="legend-dot" style="background:#ff7800"></span>IExC · D 48</span></label>
+          <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" class="check layer-toggle" data-layer="5" checked><span><span class="legend-dot" style="background:#ff0000"></span>ExC · D 96</span></label>
+        </div>
+      </div>
+
+      <div class="control-card">
+        <div class="sec-title">Compalpha Detail</div>
+        <div class="control-row">
+          <div class="flex items-center justify-between gap-3">
+            <span class="text-[11.5px] text-[#8d9bb7]">Meridians</span>
+            <div class="flex gap-1.5">
+              <label class="chip"><input type="radio" name="meridians" value="12" class="sr-only"><span>12</span></label>
+              <label class="chip"><input type="radio" name="meridians" value="18" class="sr-only"><span>18</span></label>
+              <label class="chip"><input type="radio" name="meridians" value="36" class="sr-only" checked><span>36</span></label>
+            </div>
+          </div>
+          <label class="flex items-center gap-2.5 cursor-pointer mt-3 text-[12px]"><input type="checkbox" id="emphasizeMeridians" class="check"><span>Highlight Meridians</span></label>
+        </div>
+        <div class="control-row">
+          <div class="flex items-center justify-between mb-1">
+            <span class="text-[11.5px] text-[#a6b2ca]">Circle smoothness</span>
+            <span class="mono text-[12px] text-[#d6e3ff]" id="meridianResVal">48</span>
+          </div>
+          <input type="range" id="meridianResolution" min="12" max="96" step="1" value="48">
+        </div>
+      </div>
+    </section>
+
+    <section id="panel-metalpha-assembly" class="panel-pane" role="tabpanel" data-panel-pane="metalpha-assembly" hidden>
+      <div class="control-card">
+        <div class="sec-title">Build a Metalpha</div>
+        <div class="force-action-grid mb-3" role="group" aria-label="Assembly unit">
+          <button type="button" id="maByCompalpha" class="force-action active" aria-pressed="true">Compalphas</button>
+          <button type="button" id="maByTriad" class="force-action" aria-pressed="false">Alpha Triads</button>
+        </div>
+        <div class="control-row">
+          <div class="flex items-center justify-between mb-1">
+            <label for="maCount" id="maCountLabel" class="text-[11.5px] text-[#a6b2ca]">Compalphas</label>
+            <span id="maCountValue" class="mono text-[12px] text-[#d6e3ff]">1 / 12</span>
+          </div>
+          <input type="range" id="maCount" min="1" max="12" value="1" step="1">
+        </div>
+        <div class="force-action-grid mt-2">
+          <button type="button" id="maPrev" class="force-action" disabled>− Previous</button>
+          <button type="button" id="maNext" class="force-action">Next +</button>
+          <button type="button" id="maPlay" class="force-action" aria-pressed="false">Play assembly</button>
+          <button type="button" id="maReset" class="force-action">Reset</button>
+        </div>
+        <div id="maStage" class="panel-note mt-3" aria-live="polite">1 Cα · isolated Compalpha</div>
+        <div id="maGeometryStatus" class="mono text-[11px] text-[#a6b2ca] mt-2">0 Alpha Triads · 0 MC links</div>
+      </div>
+      <div class="control-card">
+        <div class="sec-title">Interaction test</div>
+        <div class="force-action-grid" role="group" aria-label="Interaction test mode">
+          <button type="button" id="maGuided" class="force-action active" aria-pressed="true">Guided assembly</button>
+          <button type="button" id="maFree" class="force-action" aria-pressed="false">Free relaxation</button>
+        </div>
+        <div class="force-action-grid mt-2" role="group" aria-label="Metalpha initial conditions">
+          <button type="button" id="maFixedMetalpha" class="force-action" title="Initialize the Metalpha with fixed Pa and freely evolving Eα">Angular lab · fixed Pa</button>
+          <button type="button" id="maRelease" class="force-action" title="Initialize 12 Cα in the exact guided geometry, then release every Pa and Eα with pressure off">Release Metalpha</button>
+        </div>
+        <div id="maFreeControls" hidden>
+          <div class="sec-title mt-3">Interaction model</div>
+          <div class="force-action-grid" role="group" aria-label="Free interaction model">
+            <button type="button" id="maCollectiveModel" class="force-action active" aria-pressed="true" style="grid-column:1/-1">Collective dipoles</button>
+            <button type="button" id="maGeometricModel" class="force-action" aria-pressed="false">Geometric</button>
+            <button type="button" id="maPreviousModel" class="force-action" aria-pressed="false">Previous IG</button>
+          </div>
+          <div id="maModelNote" class="panel-note mt-2"></div>
+          <div class="force-action-grid mt-2">
+            <button type="button" id="maLockPa" class="force-action" aria-pressed="false">Lock Pa</button>
+            <button type="button" id="maRandomAxes" class="force-action">Randomize Eα</button>
+            <button type="button" id="maMinimizeAxes" class="force-action" style="grid-column:1/-1" title="Find a nearby angular energy minimum without advancing simulation time">Relax axes now</button>
+          </div>
+          <div id="maConstraintNote" class="panel-note mt-2"></div>
+          <div class="force-action-grid mt-2">
+            <button type="button" id="maPause" class="force-action">Pause</button>
+            <button type="button" id="maScatter" class="force-action">Scatter again</button>
+          </div>
+          <div class="control-row mt-3">
+            <div class="sec-title">Angular perturbation</div>
+            <div class="flex items-center justify-between mb-1">
+              <label for="maPerturbIndex" class="text-[11.5px] text-[#a6b2ca]">Compalpha</label>
+              <span id="maPerturbIndexValue" class="mono text-[12px] text-[#d6e3ff]">Cα 1</span>
+            </div>
+            <input type="range" id="maPerturbIndex" min="1" max="12" value="1" step="1">
+            <div class="flex items-center justify-between mb-1">
+              <label for="maPerturbAngle" class="text-[11.5px] text-[#a6b2ca]">Tilt angle</label>
+              <span id="maPerturbAngleValue" class="mono text-[12px] text-[#d6e3ff]">20°</span>
+            </div>
+            <input type="range" id="maPerturbAngle" min="5" max="45" value="20" step="5">
+            <div class="force-action-grid mt-2" role="group" aria-label="Tilt direction">
+              <button type="button" id="maRadialTilt" class="force-action active" aria-pressed="true">Radial tilt</button>
+              <button type="button" id="maTransverseTilt" class="force-action" aria-pressed="false">Transverse tilt</button>
+            </div>
+            <div class="force-action-grid mt-2">
+              <button type="button" id="maPerturb" class="force-action">Tilt &amp; release</button>
+              <button type="button" id="maHoldAxis" class="force-action">Tilt &amp; hold</button>
+              <button type="button" id="maOscillateAxis" class="force-action">Oscillate Eα</button>
+              <button type="button" id="maReleaseAxis" class="force-action" disabled>Release Eα</button>
+            </div>
+            <div class="flex items-center justify-between mb-1 mt-2">
+              <label for="maDriveHz" class="text-[11.5px] text-[#a6b2ca]">Drive frequency</label>
+              <span id="maDriveHzValue" class="mono text-[12px] text-[#d6e3ff]">1.0 Hz</span>
+            </div>
+            <input type="range" id="maDriveHz" min=".2" max="4" value="1" step=".2">
+            <div id="maPerturbStats" class="mono text-[11px] text-[#a6b2ca] mt-2" style="white-space:pre-line">Select an axis to test its collective response.</div>
+            <details class="mt-2" id="maAxisResponseDetails" hidden>
+              <summary class="text-[11.5px] text-[#a6b2ca] cursor-pointer">Individual Eα responses</summary>
+              <div id="maAxisResponses" class="mono text-[11px] text-[#a6b2ca] mt-2" style="white-space:pre-line"></div>
+            </details>
+          </div>
+          <div class="control-row mt-3">
+            <div class="sec-title">Angular dynamics</div>
+            <div class="flex items-center justify-between mb-1">
+              <label for="maAngularInertia" class="text-[11.5px] text-[#a6b2ca]">Rotational inertia (relative)</label>
+              <span id="maAngularInertiaValue" class="mono text-[12px] text-[#d6e3ff]">0.13</span>
+            </div>
+            <input type="range" id="maAngularInertia" min=".05" max="1" value=".13" step=".01">
+            <div class="flex items-center justify-between mb-1 mt-2">
+              <label for="maAngularDamping" class="text-[11.5px] text-[#a6b2ca]">Angular damping</label>
+              <span id="maAngularDampingValue" class="mono text-[12px] text-[#d6e3ff]">4.5 /s</span>
+            </div>
+            <input type="range" id="maAngularDamping" min="0" max="8" value="4.5" step=".5">
+            <div class="panel-note mt-2">Time and inertia are simulation units, not calibrated physical values. Free angular speed is limited to 10 rad/s for numerical stability.</div>
+          </div>
+          <div class="control-row mt-3">
+            <div class="flex items-center justify-between mb-1">
+              <label for="maPressure" class="text-[11.5px] text-[#a6b2ca]">External Pressure</label>
+              <span id="maPressureValue" class="mono text-[12px] text-[#d6e3ff]">Off</span>
+            </div>
+            <input type="range" id="maPressure" min="0" max="100" value="0" step="5">
+          </div>
+          <div class="control-row mt-2">
+            <div class="flex items-center justify-between mb-1">
+              <label for="maPressureRadius" class="text-[11.5px] text-[#a6b2ca]">Target radius</label>
+              <span id="maPressureRadiusValue" class="mono text-[12px] text-[#d6e3ff]">0.85 DM</span>
+            </div>
+            <input type="range" id="maPressureRadius" min="0.30" max="3.50" value="0.85" step="0.05">
+          </div>
+          <label class="flex items-center gap-2 cursor-pointer mt-2"><input type="checkbox" id="maPressureBoundary" class="check" checked>Show pressure boundary</label>
+          <div class="panel-note mt-2">A soft spherical boundary contracts toward the target radius and pushes only Pa outside it inward. Pressure 0% releases the cluster. Neither vertex positions nor Alpha Axes are prescribed.</div>
+          <div id="maFreeStats" class="mono text-[11px] text-[#a6b2ca] mt-3" style="white-space:pre-line"></div>
+          <div id="maLinkNote" class="panel-note mt-2">Blue = favorable local compatibility; white = unfavorable interaction or near the IMC limit. Eα evolve collectively; the Pa–Pa lower bound remains D(IMC).</div>
+        </div>
+        <div id="maGuidedNote" class="panel-note mt-2">Prescribed geometric assembly; incomplete triads use tentative docking positions.</div>
+      </div>
+      <div class="control-card">
+        <div class="sec-title">Visible Elements</div>
+        <div class="compact-checks">
+          <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" id="maAxes" class="check" checked>Alpha Axes</label>
+          <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" id="maBonds" class="check" checked>Interaction links</label>
+          <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" id="maFaces" class="check" checked>Triangular faces</label>
+          <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" id="maLabels" class="check">Cα Labels</label>
+          <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" id="maFaceAligned" class="check" checked>Face-aligned meridians (guided)</label>
+        </div>
+        <div class="sec-title mt-4">Circles of Interactions</div>
+        <div class="compact-checks">
+          <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" class="check ma-ci-toggle" data-layer="0" checked><span><span class="legend-dot" style="background:#fff"></span>IMC · D 0.464</span></label>
+          <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" class="check ma-ci-toggle" data-layer="1" checked><span><span class="legend-dot" style="background:#1761ff"></span>MC · D 1</span></label>
+          <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" class="check ma-ci-toggle" data-layer="2"><span><span class="legend-dot" style="background:#00ff30"></span>IMoC · D 12</span></label>
+          <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" class="check ma-ci-toggle" data-layer="3"><span><span class="legend-dot" style="background:#ffff00"></span>MoC · D 24</span></label>
+          <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" class="check ma-ci-toggle" data-layer="4"><span><span class="legend-dot" style="background:#ff7800"></span>IExC · D 48</span></label>
+          <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" class="check ma-ci-toggle" data-layer="5"><span><span class="legend-dot" style="background:#ff0000"></span>ExC · D 96</span></label>
+        </div>
+        <button type="button" id="maFit" class="force-action mt-3" style="width:100%">Fit view</button>
+      </div>
+    </section>
+
+
+    <section id="panel-compalpha-lab" class="panel-pane" role="tabpanel" data-panel-pane="compalpha-lab" hidden>
+      <div class="control-card">
+        <div class="sec-title">Compalpha Assembly Lab</div>
+        
+        <div class="control-row"><div class="flex items-center justify-between mb-1"><label for="labCount" class="text-[11.5px] text-[#a6b2ca]">Compalphas</label><span id="labCountValue" class="mono text-[12px] text-[#d6e3ff]">100</span></div><input id="labCount" type="range" min="12" max="500" step="1" value="100"></div>
+        <div class="force-action-grid mt-2"><button type="button" id="labScatter" class="force-action">Scatter / apply count</button><button type="button" id="labRun" class="force-action">Pause</button><button type="button" id="labFit" class="force-action">Fit view</button><button type="button" id="labScan" class="force-action">Scan structures</button></div>
+        <div class="control-row mt-3"><div class="flex items-center justify-between mb-1"><label for="labSpeed" class="text-[11.5px] text-[#a6b2ca]">Simulation speed</label><span id="labSpeedValue" class="mono text-[12px] text-[#d6e3ff]">1.00×</span></div><input id="labSpeed" type="range" min=".25" max="2" value="1" step=".25"></div>
+        <div class="control-row mt-3"><div class="flex items-center justify-between mb-1"><label for="labPressure" class="text-[11.5px] text-[#a6b2ca]">External Pressure</label><span id="labPressureValue" class="mono text-[12px] text-[#d6e3ff]">60%</span></div><input id="labPressure" type="range" min="0" max="100" value="60" step="5"></div>
+        <div class="control-row mt-2"><div class="flex items-center justify-between mb-1"><label for="labRadius" class="text-[11.5px] text-[#a6b2ca]">Target radius</label><span id="labRadiusValue" class="mono text-[12px] text-[#d6e3ff]">1.50 DM</span></div><input id="labRadius" type="range" min=".30" max="10" value="1.50" step=".05"></div>
+        <div id="labStats" class="mono text-[11px] text-[#a6b2ca] mt-3" style="white-space:pre-line"></div>
+      </div>
+      <div class="control-card">
+        <div class="sec-title">Rotating Interaction</div>
+        <div class="force-action-grid"><button type="button" id="labRepulsionOnly" class="force-action active" aria-pressed="true">Repulsion only</button><button type="button" id="labPreviousIG" class="force-action" aria-pressed="false">Previous IG</button></div>
+        <div class="control-row mt-3"><div class="flex items-center justify-between mb-1"><label for="labAttraction" class="text-[11.5px] text-[#a6b2ca]">Attractive IG</label><span id="labAttractionValue" class="mono text-[12px] text-[#d6e3ff]">Off</span></div><input id="labAttraction" type="range" min="0" max="300" value="0" step="5"></div>
+        <div class="control-row mt-2"><div class="flex items-center justify-between mb-1"><label for="labRepulsion" class="text-[11.5px] text-[#a6b2ca]">Repulsive IG</label><span id="labRepulsionValue" class="mono text-[12px] text-[#d6e3ff]">100%</span></div><input id="labRepulsion" type="range" min="0" max="300" value="100" step="5"></div>
+        <div class="control-row mt-2"><div class="flex items-center justify-between mb-1"><label for="labRepulsionRange" class="text-[11.5px] text-[#a6b2ca]">Repulsion range</label><span id="labRepulsionRangeValue" class="mono text-[12px] text-[#d6e3ff]">2.00 DM</span></div><input id="labRepulsionRange" type="range" min="0" max="6" value="2" step=".25"></div>
+        <div class="panel-note mt-2">Experimental radial repulsion plus discordant IG. Range is a decay length; zero retains only the previous short-range repulsive potential. Attractive IG at 0% removes the favorable-alignment attraction. The 0.464 DM hard limit is independent of these controls.</div>
+      </div>
+      <div class="control-card">
+        <div class="sec-title">Automatic Metalpha Search</div>
+        <div class="panel-note">Independent 12 Cα trials. The target geometry is used only for scoring, never as a force.</div>
+        <label for="labAutoLimit" class="text-[11.5px] text-[#a6b2ca] mt-2 block">Trial budget</label>
+        <select id="labAutoLimit" class="force-action mt-1" style="width:100%;text-align:left">
+          <option value="1000">1,000 trials</option><option value="10000" selected>10,000 trials</option><option value="100000">100,000 trials</option><option value="1000000">1,000,000 trials</option><option value="0">Continuous</option>
+        </select>
+        <label for="labAutoWorkers" class="text-[11.5px] text-[#a6b2ca] mt-2 block">CPU workers</label>
+        <select id="labAutoWorkers" class="force-action mt-1" style="width:100%;text-align:left"><option value="auto">Auto</option></select>
+        <div id="labAutoCpuInfo" class="panel-note mt-1">Independent parallel trials on this device.</div>
+        <div class="force-action-grid mt-2">
+          <button type="button" id="labAutoRun" class="force-action">Start search</button>
+          <button type="button" id="labAutoReset" class="force-action">Reset search</button>
+        </div>
+        <div id="labAutoStatus" class="mono text-[11px] text-[#a6b2ca] mt-2" style="white-space:pre-line" aria-live="polite">Ready · 0 trials</div>
+        <label for="labAutoCandidate" class="text-[11.5px] text-[#a6b2ca] mt-2 block">Best results</label>
+        <select id="labAutoCandidate" class="force-action mt-1" style="width:100%;text-align:left" disabled><option value="">No results yet</option></select>
+        <div id="labAutoDetail" class="mono text-[11px] text-[#a6b2ca] mt-2" style="white-space:pre-line">Search first to obtain reproducible results.</div>
+        <div class="force-action-grid mt-2"><button type="button" id="labAutoShow" class="force-action" disabled>Show result</button><button type="button" id="labAutoReplay" class="force-action" disabled>Replay from scatter</button></div>
+        <div class="panel-note mt-2">Qualifying shells undergo longer tests under pressure and after pressure release. Success requires four disjoint face triads with coherent circulation and a persistent shell. Search pauses on success. Completed results and rankings are saved in this browser; unfinished trials are discarded when pausing or reloading.</div>
+      </div>
+      <div class="control-card">
+        <div class="sec-title">Geometry search</div>
+        <div class="control-row"><div class="flex items-center justify-between mb-1"><label for="labNeighbor" class="text-[11.5px] text-[#a6b2ca]">Neighbor distance</label><span id="labNeighborValue" class="mono text-[12px] text-[#d6e3ff]">0.65 DM</span></div><input id="labNeighbor" type="range" min=".50" max="1.25" step=".05" value=".65"></div>
+        <div id="labScanStatus" class="panel-note mt-2">Scan a frozen snapshot for geometry candidates. Click a Pa to inspect a Compalpha.</div>
+        <label for="labCandidate" class="text-[11.5px] text-[#a6b2ca] mt-2 block">Detected structure</label>
+        <select id="labCandidate" class="force-action mt-1" style="width:100%;text-align:left" disabled><option value="">No scan yet</option></select>
+        <div id="labSelection" class="mono text-[11px] text-[#a6b2ca] mt-2" style="white-space:pre-line">No selection</div>
+        <div class="force-action-grid mt-2"><button type="button" id="labFocus" class="force-action" disabled>Focus selection</button><button type="button" id="labClear" class="force-action" disabled>Clear selection</button></div>
+        <div class="panel-note mt-2">Local geometric candidates, not verified stable Merons. Shells may have a central Pa. The search is not exhaustive.</div>
+      </div>
+      <div class="control-card">
+        <div class="sec-title">Visible Elements</div>
+        <div class="compact-checks">
+          <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" id="labAxes" class="check" checked>Alpha Axes</label>
+          <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" id="labBoundary" class="check" checked>Pressure boundary</label>
+          <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" id="labAllCI" class="check">All IMC &amp; MC (lightweight)</label>
+          <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" id="labSelectedCI" class="check" checked>Selected CI filaments</label>
+          <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" id="labHideOthers" class="check">Hide unselected Ca</label>
+        </div>
+        <div class="sec-title mt-3">Selected Circles of Interactions</div>
+        <div class="compact-checks">
+          <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" class="check lab-ci-toggle" data-layer="0" checked><span><span class="legend-dot" style="background:#fff"></span>IMC · D 0.464</span></label>
+          <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" class="check lab-ci-toggle" data-layer="1" checked><span><span class="legend-dot" style="background:#1761ff"></span>MC · D 1</span></label>
+          <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" class="check lab-ci-toggle" data-layer="2"><span><span class="legend-dot" style="background:#00ff30"></span>IMoC · D 12</span></label>
+          <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" class="check lab-ci-toggle" data-layer="3"><span><span class="legend-dot" style="background:#ffff00"></span>MoC · D 24</span></label>
+          <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" class="check lab-ci-toggle" data-layer="4"><span><span class="legend-dot" style="background:#ff7800"></span>IExC · D 48</span></label>
+          <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" class="check lab-ci-toggle" data-layer="5"><span><span class="legend-dot" style="background:#ff0000"></span>ExC · D 96</span></label>
+        </div>
+      </div>
+    </section>
+
+    <section id="panel-forces" class="panel-pane" role="tabpanel" data-panel-pane="forces" hidden>
+      <div class="control-card">
+        <div class="sec-title">One Metalpha · Four Alpha Triads</div>
+        <div class="force-triad-grid">
+          <button type="button" class="force-action triad-toggle" data-triad="0" aria-pressed="true">Hide AT 1</button>
+          <button type="button" class="force-action triad-toggle" data-triad="1" aria-pressed="true">Hide AT 2</button>
+          <button type="button" class="force-action triad-toggle" data-triad="2" aria-pressed="true">Hide AT 3</button>
+          <button type="button" class="force-action triad-toggle" data-triad="3" aria-pressed="true">Hide AT 4</button>
+        </div>
+        <div class="force-action-grid">
+          <button type="button" id="separateTriadsBtn" class="force-action">Separate AT to Exd</button>
+          <button type="button" id="toggleATStructures" class="force-action">Hide AT</button>
+        </div>
+      </div>
+      <div class="control-card">
+        <div class="sec-title">Four surrounding Metalphas · Interaction distances</div><button type="button" id="toggleFiveMetalphasBtn" class="force-action">Hide Metalpha Structures</button>
+        <div class="pair-presets" aria-label="Four-Alpha-Triad interaction scales">
+          <button type="button" class="pair-preset" data-pair-mode="meronic" aria-pressed="false">Meronic Distance<small>Meronic-Intrameronic (Strong Force)</small></button>
+          <button type="button" class="pair-preset" data-pair-mode="molecular" aria-pressed="false">Molecular Distance<small>Molecular-Intramolecular (Electrostatic/Electromagnetic Forces)</small></button>
+          <button type="button" class="pair-preset" data-pair-mode="exomolecular" aria-pressed="false">Exomolecular Distance<small>Exomolecular-Intraexomolecular (Gravitational Force)</small></button>
+        </div>
+      </div>
+      <div class="control-card">
+        <div class="sec-title">Meronic Geometry</div>
+        <div class="control-row">
+          <div class="flex items-center justify-between mb-1">
+            <span class="text-[11.5px] text-[#9baacc]">Cuboctahedron Opacity</span>
+            <span class="mono text-[12px] text-[#d6e3ff]" id="faceOpacityVal">0.25</span>
+          </div>
+          <input type="range" id="faceOpacity" min="0.05" max="1" step="0.01" value="0.5">
+        </div>
+        <div class="control-row">
+          <div class="flex items-center justify-between mb-1">
+            <span class="text-[11.5px] text-[#9baacc]">Intermeronic Distance</span>
+            <span class="mono text-[12px] text-[#d6e3ff]" id="interMeronDistVal">0.0</span>
+          </div>
+          <input type="range" id="interMeronDist" min="0" max="2000" step="1" value="0">
+          <div class="panel-note" id="interMeronHint">At 0.0, Cuboctahedrons touch vertex to vertex.</div>
+          <div id="pairActions" hidden><button id="pairFit" type="button" class="cam-btn">All six IC</button><button id="pairFocus" type="button" class="cam-btn">Selected scale</button><button id="pairExit" type="button" class="cam-btn">Return to Builder</button></div>
+          <div id="pairRotationSlot" hidden></div>
+        </div>
+      </div>
+
+    </section>
+
+    <section id="panel-magnet-gravity" class="panel-pane" role="tabpanel" data-panel-pane="magnet-gravity" hidden>
+      <div class="control-card">
+        <div class="sec-title">Magnetism &lt;-&gt; Gravity</div>
+        <div class="mg-shape-grid" aria-label="Body geometry">
+          <button type="button" class="mg-shape active" data-mg-shape="cylinder" aria-pressed="true">Cylinders · magnets</button>
+          <button type="button" class="mg-shape" data-mg-shape="sphere" aria-pressed="false">Spheres · celestial bodies</button>
+        </div>
+        <div class="mg-field-note" role="note">
+          <strong>Gravitational field · Meronic Model</strong>
+          <p>Bodies consist of Merons built from Compalphas. Their exomolecular interaction circles (CiEx/CEx) extend beyond each body and interact with those of other bodies through Rotating Interaction (RI). This interaction constitutes the gravitational field: the circles occupy space, while space itself does not curve.</p>
+        </div>
+        <div class="mg-status" id="mgStatus" role="status" aria-live="polite">CMD · diffuse Eα orientations</div>
+        <div class="mg-action-grid">
+          <button type="button" class="mg-action" id="mgDiffuse">Diffuse · CMD</button>
+          <button type="button" class="mg-action" id="mgAlign">Align · CMC</button>
+        </div>
+        <div class="mg-frame-grid" aria-label="Field camera framing">
+          <button type="button" class="mg-action active" data-mg-frame="reference" aria-pressed="true">Reference view</button>
+          <button type="button" class="mg-action" data-mg-frame="reach" aria-pressed="false">Full CI reach</button>
+          <button type="button" class="mg-action" data-mg-frame="bodies" aria-pressed="false">Focus bodies</button>
+        </div>
+        <button type="button" class="mg-action mg-camera-rotation active" id="mgCameraRotation" aria-pressed="true">Stop camera rotation</button>
+      </div>
+      <div class="control-card">
+        <div class="sec-title">Geometry and transition</div>
+        <div class="control-row">
+          <div class="flex items-center justify-between mb-1"><label for="mgGap">Surface distance</label><span id="mgGapVal" class="mono">12.00 cm</span></div>
+          <input type="range" id="mgGap" min="0.10" max="12" step="0.05" value="12.00">
+        </div>
+        <div class="control-row">
+          <div class="flex items-center justify-between mb-1"><label for="mgDuration">Transition time</label><span id="mgDurationVal" class="mono">3.0 s</span></div>
+          <input type="range" id="mgDuration" min="0.5" max="12" step="0.1" value="3">
+        </div>
+        <div class="control-row">
+          <div class="flex items-center justify-between mb-1"><label for="mgBodyOpacity">Body opacity</label><span id="mgBodyOpacityVal" class="mono">100%</span></div>
+          <input type="range" id="mgBodyOpacity" min="0" max="100" step="1" value="100">
+        </div>
+        <div class="control-row">
+          <div class="flex items-center justify-between mb-1"><label for="mgCIOpacity">CI opacity</label><span id="mgCIOpacityVal" class="mono">10.0%</span></div>
+          <input type="range" id="mgCIOpacity" min="0" max="10" step="0.1" value="10">
+          <div class="panel-note">The opacity decreases from the inner to the outer CI layers at every setting.</div>
+        </div>
+        <div id="mgSphereSizes" hidden>
+          <div class="control-row">
+            <div class="flex items-center justify-between mb-1"><label for="mgSizeA">Sphere A diameter</label><span id="mgSizeAVal" class="mono">2.0 cm</span></div>
+            <input type="range" id="mgSizeA" min="1" max="4" step="0.1" value="2">
+          </div>
+          <div class="control-row">
+            <div class="flex items-center justify-between mb-1"><label for="mgSizeB">Sphere B diameter</label><span id="mgSizeBVal" class="mono">1.2 cm</span></div>
+            <input type="range" id="mgSizeB" min="1" max="4" step="0.1" value="1.2">
+          </div>
+        </div>
+        <p class="panel-note"></p>
+      </div>
+    </section>
+
+    <section id="panel-interaction" class="panel-pane" role="tabpanel" data-panel-pane="interaction" hidden>
+      <div class="control-card">
+        <label class="flex items-center gap-2.5 cursor-pointer mb-3 text-[12.5px] font-semibold"><input class="check" type="checkbox" id="danceEnabled" checked><span>Cuboctahedral Cyclic Interaction</span></label>
+        <div class="control-row">
+          <div class="flex items-center justify-between mb-1"><span class="text-[11px] text-[#a6b2ca]">Amplitude · 0–40° stable · 120° = ∞</span><span id="danceAmpVal" class="mono text-[11px] text-[#ffe06b]">60°</span></div>
+          <input type="range" id="danceAmp" min="0" max="120" step="1" value="60">
+          <div class="panel-note">At 120°, tan() diverges and the Compalpha is projected to infinity.</div>
+        </div>
+        <div class="control-row">
+          <div class="flex items-center justify-between mb-1"><span class="text-[11px] text-[#a6b2ca]">Frequency</span><span id="danceFreqVal" class="mono text-[11px]">20 Hz</span></div>
+          <input type="range" id="danceFreq" min="1" max="60" step="1" value="20">
+        </div>
+        <div class="control-row">
+          <div class="sec-title">Oscillation Planes / Modes</div>
+          <div class="flex flex-wrap gap-1.5">
+            <button class="chip dance-mode" data-mode="0">X Pl</button>
+            <button class="chip dance-mode" data-mode="1">XY Pl</button>
+            <button class="chip dance-mode" data-mode="2">XYZ Pl</button>
+            <button class="chip dance-mode active" data-mode="3">XYZ(a) Pl</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="rotationHome"></div><div class="control-card" id="meronicRotationCard">
+        <div class="sec-title">Meronic Rotation</div>
+        <div class="flex items-center justify-between gap-3 mb-2">
+          <span class="text-[11.5px] text-[#8d9bb7]">Joint orbital spin</span>
+          <button id="rotateToggle" class="btn-primary">Pause</button>
+        </div>
+        <div class="flex justify-between text-[11px] text-[#6f7f9e] mb-1">
+          <span>Speed</span>
+          <span class="mono text-[12px] text-[#d6e3ff]" id="rotateSpeedVal">0.0015</span>
+        </div>
+        <input type="range" id="rotateSpeed" min="0" max="0.01" step="0.0001" value="0.0015">
+      </div>
+    </section>
+
+    <section id="panel-view" class="panel-pane" role="tabpanel" data-panel-pane="view" hidden>
+      <button id="comparisonBackFromView" class="force-action comparison-back" type="button">← Back to comparison</button>
+      <div class="control-card">
+        <div class="sec-title">Visible Elements</div>
+        <div class="compact-checks">
+          <label class="flex items-center gap-2.5 cursor-pointer"><input class="check" type="checkbox" id="showVectors" checked><span>Alpha Axes</span></label>
+          <label class="flex items-center gap-2.5 cursor-pointer"><input class="check" type="checkbox" id="showEdges" checked><span>Edges</span></label>
+          <label class="flex items-center gap-2.5 cursor-pointer" data-single-view-only><input class="check" type="checkbox" id="showTriades"><span>Faces (Triads)</span></label>
+          <label class="flex items-center gap-2.5 cursor-pointer"><input class="check" type="checkbox" id="showFaces" checked><span>Translucent Faces</span></label>
+          <label class="flex items-center gap-2.5 cursor-pointer" data-single-view-only><input class="check" type="checkbox" id="showLabels"><span>Cα Labels</span></label>
+        </div>
+      </div>
+
+      <div class="control-card">
+                <div class="sec-title">Camera Position</div>
+        <div class="compact-grid">
+          <button class="cam-btn" data-cam="geral">General View</button>
+          <button class="cam-btn" data-cam="iso">Iso</button>
+          <button class="cam-btn" data-cam="topo">Top</button>
+          <button class="cam-btn" data-cam="frente">Front</button>
+          <button class="cam-btn" data-cam="tras">Back</button>
+          <button class="cam-btn" data-cam="esquerda">Left</button>
+          <button class="cam-btn" data-cam="direita">Right</button>
+          <button id="zoomIMCExC" data-single-view-only class="cam-btn border-[#9b3d48] bg-[#401b22] text-[#ffd7dc]">IMC → ExC</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="panel-compare" class="panel-pane" role="tabpanel" data-panel-pane="compare" hidden>
+      <div class="control-card">
+        <div class="sec-title">Stable isomer comparison · Md</div>
+        <div id="comparisonStatus" class="comparison-status" aria-live="polite">Choose a mass to compare compact structures.</div>
+        <button id="comparisonModeToggle" class="comparison-mode-btn primary mt-2" type="button">Return to Build</button>
+        <div class="comparison-mode-controls">
+          <button id="comparisonSyncPanel" class="comparison-mode-btn" type="button">Linked cameras</button>
+          <button id="comparisonResetPanel" class="comparison-mode-btn" type="button">Reset views</button>
+        </div>
+        <div class="comparison-mode-controls"><button id="comparisonSpinPanel" class="comparison-mode-btn" type="button">Pause rotation</button><button id="comparisonViewPanel" class="comparison-mode-btn" type="button">View settings</button></div>
+      </div>
+      <div class="control-card">
+        <details class="comparison-help"><summary>Stability and equivalence</summary>
+        <div class="compact-checks" style="grid-template-columns:1fr">
+          <span>✓ Same mass and Metalpha count</span>
+          <span>✓ Free outward Alpha triads only</span>
+          <span>✓ Cross-branch closure prioritized</span>
+          <span>✓ Compact and isotropic final states</span>
+          <span>✓ Rotations treated as equal</span>
+          <span>✓ Locked chiral mirrors kept distinct</span>
+        </div>
+        <p class="panel-note">Drag the central four-arrow handle to resize all four viewports; double-click it or use Reset views to restore the 50/50 layout. The layout automatically adapts to the number of available isomers. Transient chains belong to the future Fission / Relaxation mode.</p></details>
+      </div>
+    </section>
+
+    <section id="panel-capture" class="panel-pane" role="tabpanel" data-panel-pane="capture" hidden>
+      <button id="comparisonBackFromCapture" class="force-action comparison-back" type="button">← Back to comparison</button>
+      <div class="control-card">
+        <div class="sec-title">Scene Recording</div>
+        <div class="record-profile-grid">
+          <button id="startRecording" class="record-btn">● Master 16:9<small>2560 × 1440 · 30 fps · 60 Mbps request</small></button>
+          <button id="startFacebookRecording" class="record-btn facebook">● Facebook Reel 9:16<small>1080 × 1920 · 30 fps · 30 Mbps request</small></button>
+        </div>
+        <button id="pauseRecording" class="record-btn mt-2" disabled>Ⅱ Pause recording</button>
+        <label class="panel-note">Keyboard recording profile <select id="keyboardRecordingProfile"><option value="master">Master 16:9</option><option value="facebook">Facebook Reel 9:16</option></select></label>
+        <div class="panel-note">Recording shortcuts (click to customize)</div>
+        <div class="record-profile-grid"><button id="recordToggleKey" type="button" class="cam-btn">Ctrl + → · Start / pause / resume</button><button id="recordStopKey" type="button" class="cam-btn">Ctrl + ↓ · Finish</button></div>
+        <button id="recordKeysReset" type="button" class="cam-btn">Reset shortcuts</button><div id="recordKeysHint" class="panel-note" aria-live="polite">Pause affects the video recording; the scene remains interactive.</div>
+        <button id="stopRecording" class="record-btn stop mt-2" disabled>■ Finish Recording</button>
+        <div id="recordStatus" class="record-status" aria-live="polite">
+          <span><i class="record-dot"></i><span id="recordStatusText">Ready to record</span></span>
+          <span id="recordTimer" class="mono">00:00</span>
+        </div>
+        <p class="panel-note">Records the current 3D scene while you operate the controls. Both profiles use recording-only high-definition Interaction Circles.</p>
+      </div>
+    </section>
+  </div>
+</aside>
+
+<script id="offline-three" src="../vendor/three-r128.js"></script>
+<script id="offline-orbit-controls" src="../vendor/orbit-controls-r128.js"></script>
+<script id="meronic-builder-application" src="./builder-04.js"></script>
+<script src="./builder-05.js"></script>
+<script src="../core/scene-bridge.js"></script>
+</body>
+</html>

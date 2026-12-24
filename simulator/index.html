@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#08101c">
+<title>TUIDG — Meronic Simulator</title>
+<link rel="stylesheet" href="./core/app.css">
+<script src="./core/meronic-core.js"></script>
+<script src="./core/app.js" defer></script>
+</head>
+<body>
+<header class="header">
+  <div class="topline">
+    <a class="brand" href="#builder" aria-label="Meronic Simulator home">
+      <span class="mark" aria-hidden="true">Tα</span>
+      <span><strong>TUIDG</strong><span class="brand-title">Meronic Simulator</span></span>
+    </a>
+    <div class="workspace-title"><span id="category">Structure</span><h1 id="scene-title">Meronic Builder</h1></div>
+    <div class="tools" aria-label="Shared workspace tools">
+      <button id="animation" type="button" title="Pause or resume scene animation (Ctrl + Right outside recordings)" aria-pressed="false">Pause scene</button>
+      <button id="record" type="button" title="Record a browser tab or window; Ctrl + Right pauses or resumes active recording" aria-pressed="false"><span class="record-dot" aria-hidden="true"></span><span id="record-label">Record</span></button>
+      <button id="stop" type="button" hidden title="Stop recording (Ctrl + Down)">Stop</button>
+      <button id="fullscreen" type="button" title="Enter fullscreen">Full screen</button>
+      <details id="more" class="more"><summary aria-label="More options">More</summary><div class="menu">
+        <button type="button" id="restart">Restart current scene</button>
+        <button type="button" id="release">Release inactive scenes</button>
+        <button type="button" id="copy-link">Copy workspace link</button>
+        <a id="original" href="../merons-rot-int.html" target="_blank" rel="noopener">Open original simulator ↗</a>
+        <a href="../index.html">Original simulator collection ↗</a>
+        <a href="./guide.html" target="_blank" rel="noopener">Geometry &amp; controls ↗</a>
+      </div></details>
+    </div>
+  </div>
+  <nav class="nav" aria-label="Simulation workspaces">
+    <div class="tabs" id="tabs" role="tablist" aria-label="Choose a workspace"></div>
+    <label class="mobile-select">Workspace<select id="mobile-workspace" aria-label="Choose a workspace"></select></label>
+  </nav>
+</header>
+<main class="stage" id="stage" role="tabpanel" aria-label="Meronic simulation">
+  <div id="veil" class="veil" role="status"><span class="spinner" aria-hidden="true"></span><span>Loading Meronic Builder…</span></div>
+  <div id="warning" class="warning" hidden role="alert"></div>
+</main>
+<footer class="status">
+  <div class="state"><span id="state-light" class="state-light"></span><span id="state-text" aria-live="polite">Starting simulator</span></div>
+  <div class="status-info"><span id="record-timer" hidden>00:00</span><span id="core-version">Shared geometry</span><span class="sep">·</span><span>Meronic Model</span></div>
+</footer>
+</body>
+</html>

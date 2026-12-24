@@ -1,0 +1,62 @@
+
+/* Panel hierarchy: the same controls remain available, with a dedicated
+   workspace and compact mass navigation instead of competing overlays. */
+#panel .panel-tabs{display:flex;flex-direction:column;gap:6px;padding:8px 10px}
+#panel .panel-tabs[hidden],#sharedMeronCard[hidden],#localDistanceControls[hidden]{display:none!important}
+.panel-nav-group{min-width:0}
+.panel-nav-label{color:#8d9bb7;font-size:10px;font-weight:650;margin:0 2px 3px;line-height:1.1}
+.panel-nav-row{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:4px}
+#panel .panel-tab{font-size:11px;min-height:29px;padding:6px 3px;color:#b3c3d9;border-color:#253449;background:rgba(16,26,39,.6)}
+#panel .panel-tab.active{border-color:#69d7f3;background:#193a4b;color:#f0f9ff}
+#panel .panel-tab:focus-visible,.mass-stepper button:focus-visible,.mass-stepper input:focus-visible{outline:2px solid #69d7f3;outline-offset:1px}
+#panel .panel-inner{padding-top:10px}
+#sharedMeronCard .sec-title{display:block}
+.mass-stepper{display:grid;grid-template-columns:38px minmax(0,1fr) 38px;gap:6px;margin:7px 0 9px}
+.mass-stepper button,.mass-stepper input{width:100%;min-width:0;min-height:36px;border:1px solid #3c5870;border-radius:9px;background:#111f32;color:#e5edff;font:700 16px "Instrument Sans",system-ui,sans-serif;text-align:center}
+.mass-stepper input{font-variant-numeric:tabular-nums;appearance:textfield;-moz-appearance:textfield}
+.mass-stepper input::-webkit-inner-spin-button,.mass-stepper input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+.mass-stepper button:disabled{opacity:.35;cursor:default}
+.mass-stepper button:not(:disabled):hover{border-color:#69d7f3;background:#1c3948}
+.local-distance-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+.local-distance-row .distance-stage.active{border-color:#69d7f3;background:#1c3e51;color:#fff}
+.local-distance-row .distance-stage:disabled,#localStructuresToggle:disabled{opacity:.36;cursor:default}
+.comparison-help summary{cursor:pointer;color:#c5d5e9;font-weight:700;font-size:12px}
+.comparison-help[open] summary{margin-bottom:10px}
+#panel .comparison-back{display:none;margin:0 0 10px;width:100%}
+body.comparison-mode #panel .comparison-back{display:block}
+body.comparison-mode [data-single-view-only],body.comparison-mode #triadDistanceLabel,body.comparison-mode #pairNotes,body.comparison-mode #presentationContextMenu{display:none!important}
+body.has-local-distances:not(.panel-edge-hidden):not(.pair-panel-minimized) #triadDistanceLabel{display:none}
+body.comparison-mode .global-ci-width{display:none}
+@media(max-width:760px){body.comparison-mode #panel:not(.minimized){max-height:66dvh}}
+body.pair-mode #sharedMeronCard{display:none!important}
+body.pair-mode #panel-build>.control-card:first-child{display:block}
+#panel.minimized .panel-tabs{display:none!important}
+/* Match the DOM grid to the rendered scissor viewports, with a toolbar
+   band above the labels and a reserved area for the pinned panel. */
+#comparisonOverlay{left:0;right:0;top:0;bottom:0;--comparison-toolbar-height:56px}
+body.comparison-mode:not(.panel-edge-hidden):not(.pair-panel-minimized) #comparisonOverlay{left:336px}
+#comparisonOverlay .comparison-grid{inset:var(--comparison-toolbar-height) 0 0}
+#comparisonOverlay .comparison-grid[data-layout="one"]{grid-template-columns:1fr;grid-template-rows:1fr}
+#comparisonOverlay .comparison-grid[data-layout="one"] .comparison-cell:nth-child(n+2),#comparisonOverlay .comparison-grid[data-layout="one"] .comparison-resize-handle{display:none}
+#comparisonOverlay .comparison-grid[data-layout="two-columns"]{grid-template-rows:1fr}
+#comparisonOverlay .comparison-grid[data-layout="two-columns"] .comparison-resize-handle{top:50%}
+#comparisonOverlay .comparison-grid[data-layout="two-rows"]{grid-template-columns:1fr}
+#comparisonOverlay .comparison-grid[data-layout="two-rows"] .comparison-resize-handle{left:50%}
+#comparisonOverlay .comparison-grid:is([data-layout="two-columns"],[data-layout="two-rows"]) .comparison-cell:nth-child(n+3){display:none}
+#comparisonOverlay .comparison-grid[data-layout="three"] .comparison-cell:nth-child(3){grid-column:1 / -1}
+#comparisonOverlay .comparison-grid[data-layout="three"] .comparison-cell:nth-child(4){display:none}
+#comparisonOverlay .comparison-toolbar{top:7px;bottom:auto;left:8px;right:8px;max-width:none;transform:none;justify-content:flex-end;padding:5px;gap:5px}
+#comparisonOverlay .comparison-toolbar-status{display:block;flex:1 1 auto}
+#comparisonOverlay .comparison-toolbar button{white-space:nowrap;padding:7px 8px}
+body.panel-edge-hidden #comparisonOverlay .comparison-toolbar{left:140px}
+body.pair-panel-minimized #comparisonOverlay .comparison-toolbar{left:76px}
+#comparisonOverlay .comparison-cell-header{max-width:calc(100% - 16px);top:8px;left:8px;right:auto;padding:5px 7px}
+#comparisonOverlay .comparison-cell:nth-child(even) .comparison-cell-header{right:8px;left:auto}
+@media(max-width:1050px){#comparisonOverlay .comparison-toolbar-status{display:none}}
+@media(max-width:760px){
+ body.comparison-mode #comparisonOverlay{left:0!important;--comparison-toolbar-height:106px}
+ #comparisonOverlay .comparison-toolbar,body.panel-edge-hidden #comparisonOverlay .comparison-toolbar,body.pair-panel-minimized #comparisonOverlay .comparison-toolbar{top:56px;left:8px;right:8px;justify-content:center}
+ #comparisonOverlay .comparison-toolbar button{font-size:10px;padding:7px 6px}
+ #panel:not(.minimized){max-height:calc(100dvh - 24px)}
+ .panel-nav-label{font-size:10px}
+}

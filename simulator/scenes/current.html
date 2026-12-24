@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<script src="../core/meronic-core.js"></script>
+
+  <script>
+  (() => {
+    const nativeRAF = window.requestAnimationFrame.bind(window);
+    let paused = false;
+    window.requestAnimationFrame = callback => {
+      const runner = time => paused ? nativeRAF(runner) : callback(time);
+      return nativeRAF(runner);
+    };
+    addEventListener('message', event => {
+      if (event.data?.type === 'TUIDG_TAB_ACTIVE') paused = !event.data.active;
+    });
+  })();
+  </script>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Permanent Magnet Electric Generator</title>
+  <link rel="stylesheet" href="./current-01.css">
+<link rel="stylesheet" href="../core/mobile-controls.css">
+<link rel="stylesheet" href="../core/scene.css">
+</head>
+<body data-tuidg-simulator="current">
+  <div id="scene"></div>
+  <aside class="panel">
+    <button id="panelToggle" title="Minimize control panel" aria-label="Minimize control panel" aria-expanded="true">−</button>
+    <header class="top"><h1>Cyclical Interaction</h1><p>With “Electric Current” Amplitude</p></header>
+    <div class="panel-inner">
+    <section class="control-card"><button id="explainOpen" type="button" aria-haspopup="dialog" aria-controls="explanation" style="width:100%">Read the presentation text</button></section>
+    <section class="control-card"><h2>Rotor and Current</h2>
+    <div class="row"><label for="speed">Rotor speed</label><span class="value" id="rpm">36 rpm</span></div>
+    <input id="speed" type="range" min="0" max="120" value="36" step="1" aria-label="Rotor speed">
+    <div class="row"><label for="mode">Cyclic Current</label><select id="mode"><option value="ac">Alternating (AC)</option><option value="dc+">Direct (+)</option><option value="dc-">Direct (−)</option></select></div>
+    </section>
+    <section class="control-card"><h2>Amplitude and Induction</h2>
+    <div class="row"><label for="amplitude">Maximum amplitude</label><span class="value" id="ampValue">45°</span></div>
+    <input id="amplitude" type="range" min="0" max="90" value="45" step="1" aria-label="Maximum Alpha Axis amplitude">
+    <div class="row"><label for="inductionWindow">Induction window</label><span class="value" id="windowValue">16° (±8°)</span></div>
+    <input id="inductionWindow" type="range" min="12" max="20" value="16" step="1" aria-label="Total angular induction window">
+    </section>
+    <section class="control-card"><h2>Display</h2>
+    <div class="actions"><button id="toggle">Start</button><button id="reset">Reset view</button></div>
+    <div class="actions"><button id="field" class="active">Hide flux</button><button id="micro">Microscopic view</button></div>
+    <div class="row"><label for="meterAuto">Instrument panel follows camera</label><input id="meterAuto" type="checkbox" checked></div>
+    <div class="row"><label for="meterAngle">Panel orientation</label><span class="value" id="meterAngleValue">−35°</span></div>
+    <input id="meterAngle" type="range" min="-180" max="180" value="-35" step="1" aria-label="Instrument panel orientation">
+    <div class="row"><label for="housing">Transparent housing</label><input id="housing" type="checkbox" checked></div>
+    <div class="row"><label for="labels">Identify poles</label><input id="labels" type="checkbox" checked></div>
+    <div class="legend"><span><i class="dot n"></i>North</span><span><i class="dot s"></i>South</span><span><i class="dot" style="background:#d8752f"></i>Copper</span><span><i class="dot" style="background:#ff4545"></i>Flux</span></div>
+    </section>
+    </div>
+  </aside>
+  <div class="note" id="cameraNote"><button type="button" id="cameraNoteToggle" aria-label="Hide camera instructions" aria-expanded="true">−</button><span class="note-text">Drag to rotate the camera · scroll to zoom</span></div><div class="badge">LED + voltmeter · illustrative voltage scale</div>
+  <dialog class="explanation" id="explanation" aria-labelledby="explanationTitle">
+    <div class="explanation-head">
+      <div><h2 id="explanationTitle">Electricity Generation and the Mechanism of Cyclic Interaction</h2><p>Explanatory text for the interactive presentation</p></div>
+      <button id="explainClose" type="button" autofocus>Close</button>
+    </div>
+    <div class="explanation-body"><article>
+      <p><strong>How can a rotating magnet generate electricity in a copper loop?</strong></p>
+      <p>In conventional physics, which recognizes the existence of particles, this phenomenon is described by electromagnetic induction: a change in the magnetic flux through the loop produces a voltage that drives electrons through a closed circuit, establishing a current of these particles. The mechanical energy used to turn the rotor is thus converted into electrical energy.</p>
+      <p>TUIDG proposes a geometric interpretation of this process. In this description, conductors and magnets are not made up of particles such as protons and electrons, but of toroidal fields called Compalphas, interconnected through their Interaction Circles. Here, magnetism corresponds to the collective orientation of the Alpha Axes of these Compalphas, and electric current corresponds to the transmission of the oscillations of these Alpha Axes through this geometric network.</p>
+      <p>In this generator, the magnets turn with the central shaft inside a wider, fixed copper loop. As they pass near its two long sides, their interaction causes the Alpha Axes of the Compalphas represented in the copper to twist. As the magnets move away, these axes return to their initial orientations. The repetition of this movement represents the excitation of Cyclic Interaction, whose transmission through the circuit is interpreted, in TUIDG, as Cyclic Current.</p>
+      <p>In this simulation, the induction window makes visible the angular interval during which the Compalphas twist and return. The LED flashes and the voltmeter pulses follow this movement. The window is a demonstration parameter, and the voltage values are illustrative.</p>
+      <p>This presentation makes it possible to visualize the mechanism proposed by TUIDG and compare it with the conventional description of electromagnetic induction. The animation expresses this geometric proposal, whose physical validation still requires quantitative relationships and comparison with experiments.</p>
+    </article></div>
+  </dialog>
+  <button id="explanationIndicator" type="button" title="Open presentation explanation" aria-label="Open presentation explanation">ⓘ Guide</button>
+  <script src="./current-01.js"></script>
+  <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"}}</script>
+  <script type="module" src="./current-02.js"></script>
+<script src="../core/scene-bridge.js"></script>
+</body>
+</html>

@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en" data-visualize-standalone>
+<head>
+<script src="../core/meronic-core.js"></script>
+
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>CI Diagrams — TUIDG</title>
+<link rel="stylesheet" href="./diagrams-01.css">
+<link rel="stylesheet" href="./diagrams-02.css">
+<link rel="stylesheet" href="../core/mobile-controls.css">
+<link rel="stylesheet" href="../core/scene.css">
+</head>
+<body data-tuidg-simulator="diagrams">
+<div id="ic2d-lab" aria-label="CI Diagrams">
+  <aside class="ic2d-panel">
+    <button class="ic2d-panel-toggle" type="button" aria-label="Minimize control panel" aria-expanded="true">−</button>
+    <header class="ic2d-heading">
+      <h2>CI Diagrams</h2>
+      <p class="ic2d-subtitle">Between Two or Three Compalphas</p>
+    </header>
+    <div class="ic2d-panel-inner">
+
+      <section class="ic2d-section" aria-labelledby="ic2d-mode-label">
+        <div class="ic2d-section-title" id="ic2d-mode-label">Interaction mode</div>
+        <div class="ic2d-mode-grid" role="group" aria-label="Interaction mode">
+          <button type="button" class="ic2d-mode active" data-mode="compalphas">A–B<br><span>Compalphas</span></button>
+          <button type="button" class="ic2d-mode" data-mode="magnets">A–B<br><span>Magnets</span></button>
+          <button type="button" class="ic2d-mode" data-mode="triad">A–B–C<br><span>Alpha Triad</span></button>
+        </div>
+      </section>
+
+      <section class="ic2d-section">
+        <div class="ic2d-control-head"><label for="ic2d-amplitude" id="ic2d-amp-label">Oscillatory amplitude</label><output id="ic2d-amp-value">20°</output></div>
+        <input id="ic2d-amplitude" type="range" min="0" max="70" value="20" step="1">
+
+        <div class="ic2d-control-head"><label for="ic2d-frequency">Oscillatory frequency</label><output id="ic2d-freq-value">0.60 Hz</output></div>
+        <input id="ic2d-frequency" type="range" min="0.1" max="12" value="0.6" step="0.05">
+
+        <div class="ic2d-actions">
+          <button type="button" id="ic2d-play">Pause</button>
+          <button type="button" id="ic2d-reset">Reset</button>
+        </div>
+      </section>
+
+      <section class="ic2d-section ic2d-strobe-section" id="ic2d-strobe-section" aria-labelledby="ic2d-strobe-label">
+        <div class="ic2d-section-title" id="ic2d-strobe-label">Apparent Motion · Static Frames</div>
+        <button type="button" id="ic2d-strobe-toggle" aria-controls="ic2d-strobe-controls" aria-expanded="false" aria-pressed="false">How Can Immaterial Geometry Oscillate If It Is Nothing?</button>
+        <div id="ic2d-strobe-controls" hidden>
+          <p>In the Meronic Model, no substance travels through empty space. These fixed geometric configurations, shown in sequence, make oscillation appear.</p>
+          <div class="ic2d-frame-nav">
+            <button type="button" id="ic2d-frame-prev" aria-label="Previous static frame">← Previous</button>
+            <output id="ic2d-frame-counter" aria-live="off">Frame 1 / 9</output>
+            <button type="button" id="ic2d-frame-next" aria-label="Next static frame">Next →</button>
+          </div>
+          <button type="button" id="ic2d-strobe-play">Pause sequence</button>
+          <p class="ic2d-strobe-hint">Each frame holds for 0.8 s. Adjust the amplitude to change the angular range.</p>
+        </div>
+      </section>
+
+      <section class="ic2d-section ic2d-state" aria-live="polite">
+        <div class="ic2d-section-title">Current state</div>
+        <div class="ic2d-state-value" id="ic2d-state-value">Coupled oscillation</div>
+        <p id="ic2d-state-copy">Alpha Axes A and B oscillate by equal angles in opposite directions while conserving the center of the Common Interaction Circle.</p>
+      </section>
+
+      <section class="ic2d-legend" aria-label="Diagram legend">
+        <span><i class="cic"></i>Common Interaction Circle</span>
+        <span><i class="plane"></i>Alpha Planes</span>
+        <span><i class="axis"></i>Alpha Axes</span>
+        <span><i class="point"></i>Alpha Points</span>
+      </section>
+    </div>
+  </aside>
+
+  <section class="ic2d-stage" aria-label="Animated Cyclical Interaction diagram">
+    <canvas id="ic2d-canvas" width="1040" height="1040" role="img" aria-label="Cyclical Interaction between Compalphas A and B"></canvas>
+    <div class="ic2d-mode-caption" id="ic2d-mode-caption"><button class="ic2d-caption-toggle" type="button" aria-label="Show diagram caption" aria-expanded="false">ⓘ View</button><span class="ic2d-caption-text">Compalphas A–B · Common Interaction Circle</span></div>
+  </section>
+</div>
+
+<link rel="stylesheet" href="./diagrams-03.css">
+
+<script src="./diagrams-01.js"></script>
+
+<script id="codex-visualization-floating-ui-core" src="https://unpkg.com/@floating-ui/core@1.7.3/dist/floating-ui.core.umd.min.js"></script>
+<script id="codex-visualization-floating-ui-dom" src="https://unpkg.com/@floating-ui/dom@1.7.4/dist/floating-ui.dom.umd.min.js"></script>
+<script id="codex-visualization-lucide" async src="https://unpkg.com/lucide@1.17.0/dist/umd/lucide.js"></script>
+<script id="codex-visualization-tooltip" src="./diagrams-02.js"></script>
+<script id="codex-visualization-lucide-initialization">(() => {
+  const initialize = () => {
+    globalThis.lucide?.createIcons({ attrs: { width: 16, height: 16 } });
+  };
+  if (globalThis.lucide != null) {
+    initialize();
+    return;
+  }
+  document
+    .getElementById("codex-visualization-lucide")
+    ?.addEventListener("load", initialize, { once: true });
+})();
+</script>
+<script src="../core/scene-bridge.js"></script>
+</body>
+</html>

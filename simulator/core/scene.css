@@ -1,0 +1,17 @@
+/* The existing scene layouts remain authoritative; these are shared interaction tokens. */
+:root{
+  color-scheme:dark;
+  --tuidg-accent:#7dd3fc;
+  --tuidg-focus:#8bdafa;
+  --tuidg-control-radius:8px;
+  --tuidg-control-font:"Instrument Sans",system-ui,-apple-system,sans-serif;
+}
+body[data-tuidg-simulator] :where(button,select,input[type="number"],input[type="range"]):focus-visible{
+  outline:2px solid var(--tuidg-focus)!important;outline-offset:2px
+}
+body[data-tuidg-simulator] :where(button,select,input[type="number"]){font-family:var(--tuidg-control-font)}
+body[data-tuidg-simulator] :where(button,select){touch-action:manipulation}
+body[data-tuidg-simulator] :where(button):disabled{cursor:not-allowed}
+@media(prefers-reduced-motion:reduce){
+  body[data-tuidg-simulator] :where(button,select,input){transition:none!important}
+}

@@ -1,0 +1,79 @@
+
+#panel.minimized{display:block!important;min-height:0!important;min-width:0!important;padding:0!important;overflow:hidden!important;bottom:auto!important}
+#panel.minimized #toggleBtn{position:absolute!important;left:10px!important;top:10px!important;right:auto!important;margin:0!important;width:30px!important;height:30px!important;transform:none!important}
+.pair-presets{display:grid;gap:7px;margin-top:12px}.pair-preset{padding:9px 10px;text-align:left;border:1px solid #344964;border-radius:10px;background:#132034;color:#dbeaf6;font:600 12px/1.4 "Instrument Sans",sans-serif}.pair-preset small{display:block;font-size:11px;font-weight:400;color:#9aaec3}.pair-preset.active{border-color:#69d7f3;background:#183c50}
+#pairActions[hidden],#pairNotes[hidden],#pairRotationSlot[hidden]{display:none!important}#pairActions{display:flex;flex-wrap:wrap;gap:6px;margin-top:9px}#pairRotationSlot{margin-top:12px}
+#pairNotes{position:fixed;z-index:15;left:344px;right:16px;bottom:12px;width:auto;max-width:1180px;margin:0 auto;height:auto;max-height:min(24vh,190px);overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable;box-sizing:border-box;border:1px solid #466479;border-radius:16px;background:rgba(5,12,19,.94);color:#dce8f2;padding:10px 15px 11px;font:13px/1.42 "Instrument Sans",system-ui,sans-serif;box-shadow:0 12px 40px rgba(0,0,0,.45);backdrop-filter:blur(12px)}
+#pairNotes::-webkit-scrollbar{width:7px}#pairNotes::-webkit-scrollbar-thumb{background:#324a60;border-radius:8px}
+#pairNotes h2{font-size:16px;margin:2px 145px 6px 0;color:#8ae2ff;white-space:normal;overflow-wrap:anywhere}
+#pairNotes p{margin:4px 0}#pairNotes details{overflow:visible;max-height:none}
+#pairNotes summary{cursor:pointer;color:#eff8ff;font-weight:600}
+.pair-key{display:flex;gap:6px 14px;flex-wrap:wrap;margin-top:9px;font-size:12px}.pair-key span{white-space:nowrap}.pair-key i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px}.pair-facts{color:#a5bac9;font-size:12px}
+body.pair-panel-minimized #pairNotes{left:76px}
+body.pair-mode #panel-build>.control-card:first-child{display:none}
+#pairFit.active,#pairFocus.active{border-color:#69d7f3;background:#183c50}
+@media(max-width:760px){
+  #panel.minimized{top:8px!important;bottom:auto!important}
+  #pairNotes,body.pair-panel-minimized #pairNotes{left:8px;right:8px;bottom:8px;width:auto;max-width:none;max-height:min(26vh,170px);padding:9px 11px 10px;font-size:12.5px}
+  #pairNotes h2{font-size:15px;margin-right:128px}
+  body.pair-mode #panel:not(.minimized){top:8px!important;bottom:auto!important;max-height:42vh}
+}
+
+#pairNotesToggle{position:sticky;top:0;z-index:2;float:right;display:block;margin:0 0 4px 12px;padding:6px 10px;border:1px solid #466479;border-radius:9px;background:#132034;color:#dce8f2;font:600 11px/1.35 "Instrument Sans",system-ui,sans-serif;cursor:pointer}
+#pairNotesToggle:hover{background:#183c50;border-color:#69d7f3}
+#pairNotesToggle:focus-visible{outline:2px solid #69d7f3;outline-offset:3px}
+#pairNotesContent[hidden]{display:none!important}
+#pairNotes.collapsed,body.pair-panel-minimized #pairNotes.collapsed{left:auto;right:16px;bottom:16px;width:max-content;max-width:calc(100vw - 32px);height:auto;max-height:none;margin:0;padding:7px;border-radius:12px;overflow:visible}
+#pairNotes.collapsed #pairNotesToggle{position:static;float:none;margin:0}
+
+/* Scrollbars stay within each panel, including the expandable explanation. */
+#panel .panel-inner{overflow-x:hidden;overscroll-behavior:contain;padding-bottom:20px}
+#pairNotes:not(.collapsed){overflow:hidden}
+#pairNotesContent:not([hidden]){max-height:calc(min(24vh,190px) - 40px);min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-gutter:stable;padding-right:6px}
+#pairNotesContent::-webkit-scrollbar{width:7px}
+#pairNotesContent::-webkit-scrollbar-thumb{background:#324a60;border-radius:8px}
+@media(max-width:760px){#pairNotesContent:not([hidden]){max-height:calc(min(26vh,170px) - 40px)}}
+
+/* Desktop edge reveal: the panel stays available without occupying the scene. */
+#panelEdgeZone{display:none}
+@media (hover:hover) and (pointer:fine){
+  #panel{
+    transition:transform .24s cubic-bezier(.22,.75,.25,1),opacity .2s ease,width .2s ease,height .2s ease,border-radius .2s ease;
+    will-change:transform;
+  }
+  #panel.edge-hidden{transform:translateX(calc(-100% - 18px));opacity:.18;pointer-events:none}
+  #panelEdgeZone{
+    position:fixed;z-index:29;left:0;top:0;bottom:0;width:22px;display:block;
+  }
+  #panelEdgeZone::after{
+    content:"";position:absolute;left:3px;top:50%;width:4px;height:66px;transform:translateY(-50%);
+    border-radius:999px;background:#69d7f3;box-shadow:0 0 18px rgba(105,215,243,.55);
+    opacity:.16;transition:opacity .18s ease,width .18s ease;
+  }
+  body.panel-edge-hidden #panelEdgeZone::after,#panelEdgeZone:hover::after{width:5px;opacity:.9}
+  body.panel-edge-hidden #pairNotes:not(.collapsed){left:24px}
+}
+/* One visible, labeled control for the dock on desktop and touch screens. */
+#panelEdgeZone{display:flex!important;align-items:center;justify-content:center;gap:7px;position:fixed;z-index:31;left:12px;top:12px;bottom:auto;width:118px;height:42px;padding:0 10px;border:1px solid #416078;border-radius:12px;background:rgba(9,25,36,.96);color:#d8eff7;box-shadow:0 8px 26px #0008;font:700 12px "Instrument Sans",system-ui,sans-serif;cursor:pointer;transition:opacity .18s ease,transform .18s ease}
+#panelEdgeZone::after{display:none!important}
+#panelEdgeZone:hover,#panelEdgeZone:focus-visible{background:#153448;border-color:#69d7f3;outline-color:#69d7f3}
+body:not(.panel-edge-hidden) #panelEdgeZone{opacity:0;visibility:hidden;pointer-events:none;transform:translateY(-5px)}
+body.panel-edge-hidden #panelEdgeZone{opacity:1;visibility:visible;pointer-events:auto;transform:none}
+#panel.edge-hidden{opacity:0!important;pointer-events:none!important}
+#panel.minimized{display:none!important}
+#uiPanelPin{position:absolute;right:50px;top:10px;z-index:41;min-width:40px;height:30px;padding:0 6px;border:1px solid #466479;border-radius:8px;background:#132034;color:#c8ddec;font:700 11px "Instrument Sans",system-ui,sans-serif;cursor:pointer}
+#uiPanelPin[aria-pressed="true"]{border-color:#69d7f3;background:#1a4055;color:#fff}
+#panel .panel-header{padding-right:97px}
+#pairNotes.collapsed #pairNotesToggle{min-width:84px;min-height:36px;color:#a9eaff}
+@media(max-width:760px){#panelEdgeZone{left:8px;top:8px}#panel.edge-hidden{transform:none!important}#uiPanelPin{top:10px}}
+@media(prefers-reduced-motion:reduce){#panel,#panelEdgeZone{transition:none!important}}
+/* Size to the active controls; the body scrolls only when it reaches the viewport. */
+#panel:not(.minimized){bottom:auto;height:fit-content;max-height:calc(100dvh - 24px)}
+#panel .panel-inner{flex:0 1 auto}
+#panelEdgeZone .edge-plus{font:700 16px/1 "Fragment Mono",ui-monospace,monospace}
+@media(max-width:760px){#panel:not(.minimized){top:auto;bottom:8px;max-height:calc(100dvh - 16px)}}
+body.magnet-gravity-active #pairNotes,
+body.magnet-gravity-active #triadDistanceLabel,
+body.magnet-gravity-active #presentationContextMenu { display:none!important; }
+body.pair-mode.magnet-gravity-active #panel:not(.minimized) { top:16px!important;max-height:calc(100dvh - 32px); }
+@media(max-width:760px){body.pair-mode.magnet-gravity-active #panel:not(.minimized){top:auto!important;bottom:8px!important;max-height:calc(100dvh - 16px)}}

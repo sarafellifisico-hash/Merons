@@ -1,0 +1,11 @@
+
+  #panel-metalpha-assembly [hidden]{display:none!important}
+  #panel-metalpha-assembly .force-action:disabled{opacity:.42;cursor:default}
+  body.metalpha-assembly-active #pairNotes{display:none!important}
+  body.pair-mode.metalpha-assembly-active #panel:not(.minimized){max-height:calc(100dvh - 32px)}
+  #panel .panel-tabs{grid-template-columns:repeat(3,minmax(0,1fr))}
+  #panel-compalpha-lab [hidden]{display:none!important}
+  #panel-compalpha-lab .force-action:disabled{opacity:.42;cursor:default}
+  #panel-compalpha-lab select.force-action{background:#121c30;color:#dbe6ff}
+  body.compalpha-lab-active #pairNotes,body.compalpha-lab-active #triadDistanceLabel,body.compalpha-lab-active #presentationContextMenu{display:none!important}
+  body.pair-mode.compalpha-lab-active #panel:not(.minimized){max-height:calc(100dvh - 32px)}
