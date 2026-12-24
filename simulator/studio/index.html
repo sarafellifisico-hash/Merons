@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TUIDG — Cinematic Studio</title><link rel="stylesheet" href="studio.css?v=1"><script src="timeline.js?v=1" defer></script><script src="studio.js?v=1" defer></script></head>
+<body>
+<header><a href="../" class="brand"><span>Tα</span><div><strong>TUIDG</strong><small>Meronic Simulator</small></div></a><h1>Cinematic Studio</h1><a class="back" href="../">← Simulator</a></header>
+<main>
+<section class="workspace">
+<div class="toolbar"><div><label for="sequence">Film sequence</label><select id="sequence"></select></div><div><label for="resolution">Export resolution</label><select id="resolution"><option value="1280x720">HD · 720p</option><option value="1920x1080" selected>Full HD · 1080p</option><option value="2560x1440">QHD · 1440p</option><option value="3840x2160">4K · 2160p</option></select></div><div><label for="fps">Frame rate</label><select id="fps"><option value="24">24 fps</option><option value="30" selected>30 fps</option></select></div></div>
+<div class="screen"><canvas id="film" width="1920" height="1080" aria-label="Rendered film preview"></canvas><div id="notice" role="status">Loading original simulator…</div><div id="engine" aria-hidden="true"></div></div>
+<div class="transport"><button id="restart" title="Go to start">↤</button><button id="play" class="primary">▶ Play</button><input type="range" id="seek" min="0" max="40" step=".01" value="0" aria-label="Timeline position"><output id="clock">00:00 / 00:00</output><button id="record" class="record">● Export video</button><button id="stop" hidden>■ Stop &amp; save</button></div>
+<div id="status" class="status" role="status" aria-live="polite">Preparing renderer…</div>
+<div id="download" hidden><a id="save" class="download">Save video</a><span id="file-info"></span></div>
+</section>
+<aside><section><h2>Shot list <span id="total"></span></h2><div id="shots"></div></section>
+<section class="direction"><h2>Direction</h2><label for="zoom">Camera distance <output id="zoom-value">100%</output></label><input id="zoom" type="range" min=".75" max="1.8" step=".05" value="1"><label for="angle">Orbit offset <output id="angle-value">0°</output></label><input id="angle" type="range" min="-90" max="90" step="5" value="0"><label class="checkbox"><input id="titles" type="checkbox" checked> English opening and shot captions</label><label for="heading">Opening title</label><input id="heading" type="text" maxlength="85"><button id="reset-direction">Reset camera</button></section>
+<p class="note">Records the original scene canvases, without simulator panels or cursor. Silent footage for narration in post-production. Preview and export use the selected resolution. For smoother recording, lower resolution or frame rate.</p>
+</aside>
+</main>
+<footer>The Universe as Immaterial Geometry <span>·</span> Meronic Model</footer>
+</body></html>

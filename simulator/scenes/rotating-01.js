@@ -2,6 +2,7 @@
   (function () {
     "use strict";
 
+    var cinemaMode = new URLSearchParams(location.search).has("cinema");
     var app = document.getElementById("app");
     var stage = document.getElementById("stage");
     var glCanvas = document.getElementById("gl-canvas");
@@ -270,7 +271,7 @@
       var rect = stage.getBoundingClientRect();
       cssWidth = Math.max(1, Math.round(rect.width));
       cssHeight = Math.max(1, Math.round(rect.height));
-      pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
+      pixelRatio = cinemaMode ? 1 : Math.min(window.devicePixelRatio || 1, 2);
       var renderWidth = Math.round(cssWidth * pixelRatio);
       var renderHeight = Math.round(cssHeight * pixelRatio);
       [glCanvas, underlay, hudCanvas].forEach(function (canvas) {
@@ -1519,6 +1520,29 @@
     if (isCompactLayout()) setTheoryPanelCollapsed(true);
     updateModeText();
     updateMotionControls();
-    requestAnimationFrame(animate);
+    // Opt-in, scene-only film renderer. Reuse every native geometry and draw call.
+    if (cinemaMode) {
+      window.MeronicCinema = {
+        renderAt: function (shot, ctx) {
+          state.distance = state.targetDistance = Math.max(DISTANCE_MIN, Math.min(DISTANCE_MAX, shot.distance));
+          state.moveStartDistance = state.distance; state.pendingDistance = null;
+          state.cameraPhase = "idle"; state.settledProgress = 1;
+          state.distanceAnimationRunning = false; state.cameraAutoRotate = false;
+          state.mode = shot.mode; state.repulsionDirection = 1;
+          state.labels = false; state.cciDashOffset = (shot.time * CCI_FLOW_PIXELS_PER_SECOND) % 10000;
+          state.camera.yaw = shot.yaw; state.camera.pitch = shot.pitch;
+          state.camera.distance = cameraTargetForDistance(state.distance, shot.zoom);
+          if (cssWidth !== window.innerWidth || cssHeight !== window.innerHeight) resize();
+          updateCenters(); updateCameraMatrix();
+          drawFloorGrid(); drawPlane(centers.left, alphaPlaneRadius()); drawPlane(centers.right, alphaPlaneRadius());
+          renderWebGL(); drawHud();
+          // Synchronous copy before WebGL's non-preserved framebuffer is discarded.
+          var w = ctx.canvas.width, h = ctx.canvas.height;
+          ctx.drawImage(underlay, 0, 0, w, h);
+          ctx.drawImage(glCanvas, 0, 0, w, h);
+          ctx.drawImage(hudCanvas, 0, 0, w, h);
+        }
+      };
+    } else requestAnimationFrame(animate);
   }());
   

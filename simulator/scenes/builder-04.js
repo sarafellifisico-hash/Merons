@@ -1,5 +1,6 @@
 
 const OrbitControls = THREE.OrbitControls;
+const cinemaMode = new URLSearchParams(location.search).has("cinema");
 
 const wrap = document.getElementById('canvas-wrap');
 const scene = new THREE.Scene();
@@ -9,7 +10,7 @@ const camera = new THREE.PerspectiveCamera(52, window.innerWidth / window.innerH
 camera.position.set(8, -7, 6);
 
 const renderer = new THREE.WebGLRenderer({ antialias: true });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setPixelRatio(cinemaMode ? 1 : Math.min(window.devicePixelRatio, 2));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.outputEncoding = THREE.sRGBEncoding;
 wrap.appendChild(renderer.domElement);
@@ -6440,7 +6441,26 @@ const metalphaAssembly = (() => {
   document.querySelectorAll('.ma-ci-toggle').forEach(cb=>cb.onchange=()=>{syncVisible();fit();});
   $('maFit').onclick=()=>fit();
   syncUi();
-  return {root,enter,leave,frame,invalidate,fit,get active(){return active;},
+  // Only the film adapter uses this deterministic sampler of the guided assembly.
+  let cinemaKey = '', cinemaProgress = 0, cinemaRadius = 1;
+  function cinemaSample(shot){
+    if(!active)enter();
+    if(mode!=='guided')switchMode('guided');
+    stopPlay();
+    triadMode=shot.count-shot.from===3;
+    const key=shot.from+':'+shot.count;
+    if(key!==cinemaKey||shot.phase<cinemaProgress){
+      guidedTo(shot.from,false);
+      if(shot.from!==shot.count)guidedTo(shot.count,true);
+      fit();
+      cinemaRadius=camera.position.distanceTo(controls.target);
+      cinemaKey=key;
+    }
+    cinemaProgress=shot.phase;
+    if(transition)frame(transition.start+motionMs*Math.min(1,Math.max(0,shot.phase)));
+    return cinemaRadius;
+  }
+  return {root,enter,leave,frame,invalidate,fit,cinemaSample,get active(){return active;},
     get diagnostics(){return {mode,model:freeModel,fixedPa,paused,time:freeTime,
       energy:freeStats?.energy,torque:freeStats?.totalTorque,minDistance:freeStats?.minDistance,
       positions:particles.map(p=>p.pos.toArray()),axes:particles.map(p=>p.axis.toArray()),
@@ -7332,6 +7352,25 @@ function refreshPresentationFrame(){
 // Overlay changes do not move or zoom the pair. Reframe only on viewport resize.
 window.addEventListener('resize',refreshPresentationFrame);
 syncPairUI();
-startOpeningCameraSequence();
-// The first rendered frame must already show the centered ExC overview.
-animate();
+if(cinemaMode){
+  window.MeronicCinema = {
+    renderAt(shot,ctx){
+      const w=ctx.canvas.width,h=ctx.canvas.height;
+      if(renderer.domElement.width!==w||renderer.domElement.height!==h){
+        renderer.setSize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix();
+      }
+      const radius=metalphaAssembly.cinemaSample(shot)*shot.zoom;
+      const cp=Math.cos(shot.pitch);
+      controls.target.set(0,0,0);
+      camera.position.set(radius*cp*Math.sin(shot.yaw),radius*Math.sin(shot.pitch),radius*cp*Math.cos(shot.yaw));
+      camera.lookAt(controls.target);
+      syncEnergyCILines();
+      renderer.render(scene,camera);
+      ctx.drawImage(renderer.domElement,0,0,w,h);
+    }
+  };
+}else{
+  startOpeningCameraSequence();
+  // The first rendered frame must already show the centered ExC overview.
+  animate();
+}

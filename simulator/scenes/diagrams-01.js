@@ -239,5 +239,20 @@
   captionToggle.addEventListener('click',()=>{setCaptionHidden(false);holdCaption(6500)});
   const holdCaption=autoHide(caption,()=>setCaptionHidden(true),4500);
   addEventListener('message',event=>{if(event.data?.type==='TUIDG_TAB_ACTIVE'){tabActive=!!event.data.active;if(tabActive&&strobeActive)draw()}});
-  sync();requestAnimationFrame(animate);
+  sync();
+  if(new URLSearchParams(location.search).has('cinema')){
+    window.MeronicCinema={
+      renderAt(shot,out){
+        if(mode!==shot.mode)selectMode(shot.mode);
+        playing=true;amp.value=shot.amplitude;freq.value=shot.frequency;
+        time=shot.time*(+freq.value)*Math.PI*.9;
+        // Keep the original logical 1040² diagram, rendered at export resolution.
+        const h=out.canvas.height, w=out.canvas.width, side=Math.round(h*.96);
+        if(canvas.width!==side||canvas.height!==side){canvas.width=side;canvas.height=side;}
+        ctx.setTransform(side/1040,0,0,side/1040,0,0);
+        draw();
+        out.drawImage(canvas, Math.round((w-side)/2),Math.round((h-side)/2),side,side);
+      }
+    };
+  }else requestAnimationFrame(animate);
 })();
