@@ -6,3 +6,6 @@ main{grid-template-columns:minmax(0,1fr) 340px;max-width:1900px}
 
 .segment[data-scene=foundations]{background:#21495b;border-color:#3a7185}
 #catalogue optgroup{color:var(--accent);font-weight:600}#catalogue option{color:var(--text);font-weight:400}
+
+/* Offline render progress, separate from the film preview. */
+#offline-progress{margin:8px 0 12px;padding:13px;background:#111f2c;border:1px solid #314c60;border-radius:8px;display:grid;gap:9px}.progress-head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}.progress-head strong{font-size:13px;color:#d5e7f2}#offline-percent{font:600 15px system-ui;color:var(--accent);font-variant-numeric:tabular-nums}#offline-detail{color:var(--muted);font-size:12px}#offline-bar{width:100%;height:10px;accent-color:var(--accent)}#cancel-offline{font-size:12px;padding:6px 10px;color:#ffbfc8}#export-mode,#export-format{font-size:12px}#record.render-mode{color:#bdf9f1;background:#153b42;border-color:#356d70}

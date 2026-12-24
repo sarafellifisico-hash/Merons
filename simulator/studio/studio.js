@@ -2,10 +2,11 @@
 const $=id=>document.getElementById(id);
 const T=StudioTimeline,{presets,presetOrder,presetShots,sceneNames,sceneFiles,catalogue,duration,sample}=T;
 const canvas=$('film'),ctx=canvas.getContext('2d',{alpha:false});
-const G=GeometricFoundations;
+const G=GeometricFoundations,O=StudioOffline;
 const sequence=$('sequence'),resolution=$('resolution'),fps=$('fps'),seek=$('seek');
 const copy=x=>JSON.parse(JSON.stringify(x));
 let shots=[],selected=0,position=0,playing=false,preparing=false,actionVersion=0,viewVersion=0,raf=0,lastFrame=-Infinity,rangeEnd=0,clockOrigin=0,clockStart=0,clockAudio=false;
+let offlineJob=null;
 let recorder=null,stream=null,chunks=[],recordedFrames=0,recordStarted=0,generatedUrl=null,exportFailed=false;
 let audioCtx=null,audioBus=null,audioDestination=null,activeSources=[],audioBuffers=new Map(),engines=new Map(),lastActive=-1;
 const status=s=>{$('status').textContent=s;};
@@ -13,7 +14,7 @@ const fmt=s=>Math.floor(s/60).toString().padStart(2,'0')+':'+Math.floor(s%60).to
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
 const startOf=i=>shots.slice(0,i).reduce((a,s)=>a+s.seconds,0);
 const current=()=>shots[selected];
-const busy=()=>playing||preparing||!!recorder;
+const busy=()=>playing||preparing||!!recorder||!!offlineJob;
 const shotHasCamera=s=>Array.isArray(s?.yaw);
 const shotMin=s=>Math.max(2,Math.ceil(s?.audio?.length||0));
 for(const id of presetOrder){const option=document.createElement('option');option.value=id;option.textContent=presets[id].name;sequence.append(option);}
@@ -25,11 +26,14 @@ catalogue.forEach((s,i)=>{
 });
 function buttons(){
  const locked=busy();
- for(const el of [sequence,resolution,fps,$('scope'),seek,$('narration'),$('subtitles'),$('titles'),$('catalogue'),$('add-shot'),$('save-project'),$('load-project'),$('export-srt'),...document.querySelectorAll('.direction input,.direction textarea,.direction select,.direction button,.shot button,.segment')])el.disabled=locked;
- $('restart').disabled=locked;$('play').disabled=preparing||!!recorder;
+ for(const el of [sequence,resolution,fps,$('scope'),$('export-mode'),$('export-format'),seek,$('narration'),$('subtitles'),$('titles'),$('catalogue'),$('add-shot'),$('save-project'),$('load-project'),$('export-srt'),...document.querySelectorAll('.direction input,.direction textarea,.direction select,.direction button,.shot button,.segment')])el.disabled=locked;
+ $('restart').disabled=locked;$('play').disabled=preparing||!!recorder||!!offlineJob;
  $('play').textContent=playing?'Ⅱ Pause':'▶ Play';
- $('record').disabled=locked||!window.MediaRecorder||!canvas.captureStream;
- $('record').textContent=recorder?'● Recording':'● Export video';$('record').classList.toggle('active',!!recorder);$('stop').hidden=!recorder;
+ const offline=$('export-mode').value==='offline';
+ $('format-field').hidden=!offline;
+ $('record').disabled=locked||(!offline&&(!window.MediaRecorder||!canvas.captureStream));
+ $('record').textContent=offlineJob?'Rendering…':recorder?'● Recording':offline?'Render video':'● Record video';
+ $('record').classList.toggle('render-mode',offline);$('record').classList.toggle('active',!!recorder||!!offlineJob);$('stop').hidden=!recorder;
  $('delete-shot').disabled=locked||shots.length<=1;$('move-up').disabled=locked||selected===0;$('move-down').disabled=locked||selected===shots.length-1;
  $('remove-audio').disabled=locked||!current()?.audio;
 }
@@ -128,29 +132,29 @@ function engineFor(scene){
  });
  engines.set(scene,entry);return entry.promise;
 }
-function wrapLines(t,max){
- let result=[],line='';for(const word of String(t).split(/\s+/)){if(!word)continue;const next=line?line+' '+word:word;if(line&&ctx.measureText(next).width>max){result.push(line);line=word;}else line=next;}if(line)result.push(line);return result;
+function wrapLines(t,max,context=ctx){
+ let result=[],line='';for(const word of String(t).split(/\s+/)){if(!word)continue;const next=line?line+' '+word:word;if(line&&context.measureText(next).width>max){result.push(line);line=word;}else line=next;}if(line)result.push(line);return result;
 }
-function drawText(t,x,y,max,step){const lines=wrapLines(t,max);for(const line of lines){ctx.fillText(line,x,y,max);y+=step;}return y;}
+function drawText(t,x,y,max,step,context=ctx){const lines=wrapLines(t,max,context);for(const line of lines){context.fillText(line,x,y,max);y+=step;}return y;}
 function shotSample(){
  const s=sample(shots,position);const raw=shots[s.index];return sample(shots,position,{zoom:raw.zoomAdjust||1,angle:(raw.angleAdjust||0)*Math.PI/180});
 }
-function paint(s,adapter){
- const w=canvas.width,h=canvas.height,u=h/1080;
+function paint(s,adapter,out=ctx,offlineEnd=null){
+ const ctx=out,w=ctx.canvas.width,h=ctx.canvas.height,u=h/1080;
  const bg=ctx.createLinearGradient(0,0,0,h);bg.addColorStop(0,'#050b17');bg.addColorStop(1,'#02050b');ctx.fillStyle=bg;ctx.fillRect(0,0,w,h);
  if(adapter)adapter.renderAt(s.scene==='foundations'?{...s,showTitles:$('titles').checked}:s,ctx);
  ctx.save();ctx.textBaseline='top';ctx.textAlign='left';
  if(s.scene==='card'){
   const x=w*.1,y=h*.26;
   ctx.fillStyle='#75dce8';ctx.font='600 '+Math.round(31*u)+'px system-ui';ctx.fillText('TUIDG',x,y);
-  ctx.fillStyle='#f3f6fb';ctx.font='600 '+Math.round(68*u)+'px system-ui';let bottom=drawText(s.name,x,y+64*u,w*.8,78*u);
-  ctx.fillStyle='#aec5d9';ctx.font=Math.round(34*u)+'px system-ui';drawText(s.caption,x,bottom+24*u,w*.79,43*u);
+  ctx.fillStyle='#f3f6fb';ctx.font='600 '+Math.round(68*u)+'px system-ui';let bottom=drawText(s.name,x,y+64*u,w*.8,78*u,ctx);
+  ctx.fillStyle='#aec5d9';ctx.font=Math.round(34*u)+'px system-ui';drawText(s.caption,x,bottom+24*u,w*.79,43*u,ctx);
  }else if(s.scene==='foundations'){
   // The foundation adapter lays out the conceptual labels and diagrams together.
  }else if($('titles').checked&&s.scene==='diagrams'){
   const x=w*.028,y=h*.075,max=w*.205;ctx.fillStyle='#8fe3ec';ctx.font='600 '+Math.round(20*u)+'px system-ui';ctx.fillText('TUIDG',x,y);
-  ctx.fillStyle='#f4f8ff';ctx.font='600 '+Math.round(28*u)+'px system-ui';drawText(s.name,x,y+35*u,max,35*u);
-  ctx.fillStyle='#bfd2e5';ctx.font=Math.round(20*u)+'px system-ui';drawText(s.caption,x,h*.72,max,27*u);
+  ctx.fillStyle='#f4f8ff';ctx.font='600 '+Math.round(28*u)+'px system-ui';drawText(s.name,x,y+35*u,max,35*u,ctx);
+  ctx.fillStyle='#bfd2e5';ctx.font=Math.round(20*u)+'px system-ui';drawText(s.caption,x,h*.72,max,27*u,ctx);
  }else if($('titles').checked){
   const x=w*.035,y=h*.038,g=ctx.createLinearGradient(0,0,0,h*.19);g.addColorStop(0,'#02050bd9');g.addColorStop(1,'#02050b00');ctx.fillStyle=g;ctx.fillRect(0,0,w,h*.19);
   ctx.fillStyle='#8fe3ec';ctx.font='600 '+Math.round(20*u)+'px system-ui';ctx.fillText('TUIDG · THE UNIVERSE AS IMMATERIAL GEOMETRY',x,y,w*.93);
@@ -160,14 +164,15 @@ function paint(s,adapter){
  const cue=s.cue;
  if($('subtitles').checked&&cue?.text&&s.local>=cue.start&&s.local<=cue.end){
   ctx.textAlign='center';ctx.font='500 '+Math.round(32*u)+'px system-ui';
-  const lines=wrapLines(cue.text,w*.84),step=40*u,top=h*.946-lines.length*step;
+  const lines=wrapLines(cue.text,w*.84,ctx),step=40*u,top=h*.946-lines.length*step;
   ctx.fillStyle='rgba(0,0,0,.76)';ctx.fillRect(w*.055,top-10*u,w*.89,lines.length*step+20*u);
   ctx.fillStyle='#fff';lines.forEach((line,i)=>ctx.fillText(line,w*.5,top+i*step,w*.84));
  }
- if(playing){
+ if(playing||offlineEnd!==null){
   const fade=.38;let alpha=0;
   if(s.transition==='fade')alpha=Math.max(alpha,1-clamp(s.local/fade,0,1));
-  if(shots[s.index+1]?.transition==='fade'||position>=rangeEnd-fade)alpha=Math.max(alpha,1-clamp((s.seconds-s.local)/fade,0,1));
+  if(shots[s.index+1]?.transition==='fade')alpha=Math.max(alpha,1-clamp((s.seconds-s.local)/fade,0,1));
+  if(s.time>=(offlineEnd??rangeEnd)-fade)alpha=Math.max(alpha,1-clamp(((offlineEnd??rangeEnd)-s.time)/fade,0,1));
   if(alpha>0){ctx.fillStyle='rgba(0,0,0,'+alpha+')';ctx.fillRect(0,0,w,h);}
  }
  ctx.restore();
@@ -253,6 +258,73 @@ async function begin(forExport=false){
   preparing=false;playing=true;buttons();status(forExport?'Recording film · keep this tab visible.':'Playing project'+(hasAudio?' · synchronized narration':'')+'…');raf=requestAnimationFrame(loop);
  }catch(e){preparing=false;pause();if(recorder)stopRecording(true);showNotice(e.message);status('Could not start '+(forExport?'export':'preview')+'. No missing scene was substituted.');buttons();}
 }
+function offlineProgress(info){
+ const {stage,fraction=0,done,total,format}=info;
+ const job=offlineJob;if(!job)return;
+ let p=0,label='Preparing offline render',detail='Checking codecs and native scenes…';
+ if(stage==='audio'){p=10*clamp(fraction,0,1);label='Processing narration';detail='Decoding and encoding the existing voice — no sound is played.';}
+ if(stage==='video'){
+  p=10+89*clamp(fraction,0,1);label='Rendering frames · '+format.toUpperCase();
+  const elapsed=(performance.now()-job.videoStart)/1000,rate=done/Math.max(.1,elapsed);
+  detail=done.toLocaleString()+' / '+total.toLocaleString()+' frames';
+  if(done>30&&rate>0)detail+=' · ≈ '+rate.toFixed(1)+' fps · estimated '+fmt(Math.max(0,(total-done)/rate))+' remaining';
+ }
+ if(stage==='mux'){p=99;label='Finalizing '+format.toUpperCase();detail='Combining video and synchronized audio.';}
+ $('offline-bar').value=p;$('offline-percent').textContent=Math.floor(p)+'%';$('offline-stage').textContent=label;$('offline-detail').textContent=detail;
+}
+function abortable(p,signal){
+ return new Promise((resolve,reject)=>{
+  const end=()=>reject(new DOMException('Offline export cancelled.','AbortError'));
+  if(signal.aborted){end();return;}
+  signal.addEventListener('abort',end,{once:true});
+  p.then(v=>{signal.removeEventListener('abort',end);resolve(v);},e=>{signal.removeEventListener('abort',end);reject(e);});
+ });
+}
+async function beginOffline(){
+ if(busy())return;
+ const r=range(true),rows=inRange(r),seconds=r.end-r.start;
+ const job={controller:new AbortController(),videoStart:0};offlineJob=job;
+ const signal=job.controller.signal,previousPosition=position;
+ viewVersion++;clearNotice();$('offline-progress').hidden=false;$('cancel-offline').disabled=false;
+ buttons();offlineProgress({stage:'prepare'});status('Preparing offline export · the film will not play.');
+ let output=null;
+ try{
+  O.framePlan(seconds,+fps.value);
+  const narration=$('narration').checked?O.narrationPlan(rows,r):[];
+  const codecs=await abortable(O.selectCodecs(canvas.width,canvas.height,+fps.value,narration.length>0,$('export-format').value),signal);
+  await abortable(Promise.all([...new Set(rows.map(row=>row.s.scene))].map(engineFor)),signal);
+  output=document.createElement('canvas');output.width=canvas.width;output.height=canvas.height;
+  const out=output.getContext('2d',{alpha:false});
+  if(!out)throw Error('Could not allocate an offline frame canvas. Try a lower resolution.');
+  const result=await O.render({
+   canvas:output,seconds,fps:+fps.value,codecs,narration,signal,
+   drawFrame(time){
+    const absolute=Math.min(r.end-.0000001,r.start+time),first=sample(shots,absolute),raw=shots[first.index];
+    const s=sample(shots,absolute,{zoom:raw.zoomAdjust||1,angle:(raw.angleAdjust||0)*Math.PI/180});
+    const adapter=s.scene==='foundations'?G:engines.get(s.scene)?.adapter;
+    if(s.scene!=='card'&&!adapter)throw Error('Native renderer is unavailable: '+sceneNames[s.scene]);
+    paint(s,adapter,out,r.end);
+   },
+   onProgress(info){if(info.stage==='video'&&!job.videoStart)job.videoStart=performance.now();offlineProgress(info);}
+  });
+  if(signal.aborted)throw new DOMException('Offline export cancelled.','AbortError');
+  if(generatedUrl)URL.revokeObjectURL(generatedUrl);
+  generatedUrl=URL.createObjectURL(result.blob);
+  const a=$('save');a.href=generatedUrl;a.download='TUIDG-'+(sequence.value||'project')+'-'+resolution.value+'.'+result.format;
+  $('file-info').textContent=(result.blob.size/1e6).toFixed(1)+' MB · '+result.format.toUpperCase()+' · '+(result.hasAudio?'narrated':'silent')+' · '+result.frames.toLocaleString()+' frames';
+  $('download').hidden=false;$('offline-bar').value=100;$('offline-percent').textContent='100%';$('offline-stage').textContent='Render complete';$('offline-detail').textContent='All '+result.frames.toLocaleString()+' frames encoded. Save the video below.';
+  status('Offline video ready. Select Save video to download.');
+ }catch(e){
+  $('offline-stage').textContent=signal.aborted?'Render cancelled':'Render failed';
+  $('offline-detail').textContent=signal.aborted?'No incomplete video was saved.':e.message;
+  status(signal.aborted?'Offline render cancelled.':'Could not finish offline export. '+e.message);
+ }finally{
+  if(output){output.width=1;output.height=1;}
+  position=previousPosition;
+  if(offlineJob===job)offlineJob=null;
+  $('cancel-offline').disabled=true;buttons();updateClock();
+ }
+}
 function createRecorder(hasAudio){
  const candidates=hasAudio?['video/mp4;codecs=avc1.420034,mp4a.40.2','video/mp4','video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm']:['video/mp4;codecs=avc1.420034','video/mp4','video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm'];
  const mime=candidates.find(t=>MediaRecorder.isTypeSupported(t));
@@ -294,7 +366,7 @@ $('delete-shot').onclick=()=>{if(shots.length>1){shots.splice(selected,1);select
 function move(delta){const n=selected+delta;if(n<0||n>=shots.length)return;const [s]=shots.splice(selected,1);shots.splice(n,0,s);selectShot(n);}
 $('move-up').onclick=()=>move(-1);$('move-down').onclick=()=>move(1);
 function downloadFile(name,content,type){const url=URL.createObjectURL(new Blob([content],{type}));const a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
-$('save-project').onclick=()=>downloadFile('TUIDG-film-project.json',JSON.stringify({format:'TUIDG-Cinematic-Studio',version:2,shots,resolution:resolution.value,fps:fps.value,narration:$('narration').checked,subtitles:$('subtitles').checked,titles:$('titles').checked},null,2),'application/json');
+$('save-project').onclick=()=>downloadFile('TUIDG-film-project.json',JSON.stringify({format:'TUIDG-Cinematic-Studio',version:2,shots,resolution:resolution.value,fps:fps.value,exportMode:$('export-mode').value,exportFormat:$('export-format').value,narration:$('narration').checked,subtitles:$('subtitles').checked,titles:$('titles').checked},null,2),'application/json');
 $('load-project').onclick=()=>$('project-input').click();
 const safeSrc=s=>typeof s==='string'&&(/^audio\/pilot-0[0-7]\.mp3$/.test(s)||/^data:audio\/[\w.+-]+;base64,[A-Za-z0-9+/=]+$/.test(s));
 function validateProject(p){
@@ -325,6 +397,7 @@ function validateProject(p){
 }
 $('project-input').onchange=async e=>{const file=e.target.files[0];if(!file)return;try{if(file.size>70e6)throw new Error('Project exceeds 70 MB.');const p=JSON.parse(await file.text());const valid=validateProject(p);shots=valid;selected=0;position=0;
  if([...resolution.options].some(o=>o.value===p.resolution))resolution.value=p.resolution;if([...fps.options].some(o=>o.value===p.fps))fps.value=p.fps;
+ if(['offline','realtime'].includes(p.exportMode))$('export-mode').value=p.exportMode;if(['auto','mp4','webm'].includes(p.exportFormat))$('export-format').value=p.exportFormat;
  $('narration').checked=p.narration!==false;$('subtitles').checked=p.subtitles!==false;$('titles').checked=p.titles!==false;
  drawList();inspector();resize();status('Saved project opened.');}catch(err){status('Could not open project: '+err.message);}e.target.value='';};
 $('attach-audio').onclick=()=>$('audio-input').click();
@@ -340,10 +413,12 @@ $('remove-audio').onclick=()=>{delete current().audio;updateShot();};
 function srtTime(t){const m=Math.max(0,Math.round(t*1000));return [Math.floor(m/3600000),Math.floor(m/60000)%60,Math.floor(m/1000)%60].map(n=>String(n).padStart(2,'0')).join(':')+','+String(m%1000).padStart(3,'0');}
 $('export-srt').onclick=()=>{let n=0,t=0;const result=[];for(const s of shots){if(s.cue?.text){const end=Math.min(s.seconds,s.cue.end);if(end>s.cue.start)result.push(++n+'\n'+srtTime(t+s.cue.start)+' --> '+srtTime(t+end)+'\n'+s.cue.text+'\n');}t+=s.seconds;}downloadFile('TUIDG-English.srt',result.join('\n'),'text/plain');};
 sequence.onchange=choose;resolution.onchange=resize;
-$('play').onclick=()=>playing?pause():begin(false);$('record').onclick=()=>begin(true);$('stop').onclick=()=>stopRecording();
+$('play').onclick=()=>playing?pause():begin(false);$('record').onclick=()=>$('export-mode').value==='offline'?beginOffline():begin(true);$('stop').onclick=()=>stopRecording();
+$('export-mode').onchange=()=>{if(!busy()){$('offline-progress').hidden=true;buttons();}};
+$('cancel-offline').onclick=()=>{if(offlineJob){offlineJob.controller.abort();$('cancel-offline').disabled=true;status('Cancelling offline render…');}};
 $('restart').onclick=()=>selectShot(0);
 seek.oninput=()=>{position=+seek.value;selected=sample(shots,position).index;drawList();inspector();preview();};
 for(const id of ['titles','subtitles'])$(id).onchange=()=>preview();
-document.addEventListener('visibilitychange',()=>{if(document.hidden){if(recorder)stopRecording();else if(playing)pause();if(preparing)actionVersion++;}});
-addEventListener('beforeunload',()=>{stream?.getVideoTracks().forEach(t=>t.stop());stopVoice();audioCtx?.close();if(generatedUrl)URL.revokeObjectURL(generatedUrl);});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&!offlineJob){if(recorder)stopRecording();else if(playing)pause();if(preparing)actionVersion++;}});
+addEventListener('beforeunload',()=>{offlineJob?.controller.abort();stream?.getVideoTracks().forEach(t=>t.stop());stopVoice();audioCtx?.close();if(generatedUrl)URL.revokeObjectURL(generatedUrl);});
 choose();
