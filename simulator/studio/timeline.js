@@ -1,4 +1,4 @@
-// Camera directions only. All Compalpha geometry is rendered by the original scene.
+// Camera directions and conceptual scene presets. All Compalpha geometry is rendered by the original scene.
 (function(root){
 const presets={
  rotating:{name:'Rotating Interaction',file:'rotating.html',opening:'The Compalpha — Rotating Interaction',shots:[
@@ -22,24 +22,37 @@ const presets={
   {name:'Oscillating Alpha Triad',seconds:8,mode:'triad',amplitude:20,frequency:.6,caption:'Three interacting Compalphas'}
  ]}
 };
-const sceneFiles={card:null,rotating:'rotating.html',builder:'builder.html',diagrams:'diagrams.html',cyclical:'cyclical.html',current:'current.html',slit:'double-slit.html'};
-const sceneNames={card:'Title card',rotating:'Rotating Interaction',builder:'Meronic Builder',diagrams:'CI Diagrams',cyclical:'Cyclical Interaction',current:'Cyclic Current',slit:'Double Slit'};
+const sceneFiles={card:null,foundations:null,rotating:'rotating.html',builder:'builder.html',diagrams:'diagrams.html',cyclical:'cyclical.html',current:'current.html',slit:'double-slit.html'};
+const sceneNames={card:'Title card',foundations:'Geometric Foundations',rotating:'Rotating Interaction',builder:'Meronic Builder',diagrams:'CI Diagrams',cyclical:'Cyclical Interaction',current:'Cyclic Current',slit:'Double Slit'};
 const camera=(yaw=[-.5,.5],pitch=[.24,.32],zoom=[1.12,1.12])=>({yaw,pitch,zoom});
 const make=(scene,name,caption,rest={})=>({scene,name,caption,seconds:10,transition:'fade',...rest});
 const card=(name,caption)=>make('card',name,caption);
+const foundation=(mode,name,caption,yaw=[.65,1.02],pitch=[.32,.40],zoom=[1.1,1.04])=>
+ make('foundations',name,caption,{mode,...camera(yaw,pitch,zoom)});
+const foundations=[
+ foundation('space','Space','Absolute emptiness · the void',[.66,1.02],[.30,.43],[.86,1.25]),
+ foundation('infinite','Infinite and eternal','No intrinsic size · no boundary',[.65,.91],[.28,.43],[.9,1.38]),
+ foundation('multi','Multidirectional space','Infinitely many directions from a reference point',[.55,1.05],[.30,.42],[1.09,1.14]),
+ foundation('tri','Three perpendicular directions','One orthogonal reference frame',[.69,.98],[.35,.42],[1.1,1.10]),
+ foundation('hexa','Directions and orientations','A point as a spatial reference',[.76,.99],[.33,.42],[1.12,1.10]),
+ foundation('relations','Geometric relationships','Points, lines, planes and circles',[.63,1.15],[.45,.54],[1.12,1.12]),
+ foundation('forms','Immaterial geometric forms','Size, position and orientation are properties of the form',[.58,1.04],[.30,.48],[1.16,1.09]),
+ foundation('horn','Horn torus','R = r · the generating circle',[.65,1.02],[.27,.42],[1.12,1.10])
+];
+const gf=(mode,overrides={})=>({...foundations.find(s=>s.mode===mode),...overrides});
 const ca=(name,caption,from=1,count=1,layers=[0,1],other={})=>make('builder',name,caption,{...camera(),from,count,layers,...other});
 const ri=(name,caption,mode,distance,other={})=>make('rotating',name,caption,{...camera(),mode,distance:[distance,distance],...other});
 const mass=(name,caption,n)=>make('builder',name,caption,{...camera([-.7,.8],[.35,.25],[1.12,1]),mass:n});
 const pilot=[
  card('TUIDG','Theory of the Universe of Immaterial and Dimensionless Geometry'),
- card('The Universe as Immaterial Geometry','An introduction to the Meronic Model'),
- card('Space','Absolute emptiness · the void'),
- card('Infinite and eternal','No boundary · no intrinsic dimensions'),
- card('Multidirectional space','Infinitely many directions from a point'),
- card('Three perpendicular directions','Six opposite orientations'),
- ca('Immaterial geometry','Geometric relationships between points',1,1,[0],{axes:false}),
+ gf('space',{name:'The Universe as Immaterial Geometry',caption:'An introduction to the Meronic Model'}),
+ gf('space'),
+ gf('infinite'),
+ gf('multi'),
+ gf('hexa'),
+ gf('forms'),
  ca('The Alpha Component','Compalpha · Cα'),
- ca('Horn torus','R = r',1,1,[0,1],{axes:false}),
+ gf('horn'),
  ca('Interaction Circles','Circular meridians · Pα',1,1,[0,1,2],{axes:false}),
  ca('Alpha Point and Alpha Plane','Pα · equatorial geometry',1,1,[0,1]),
  ca('Alpha Axis','Eα · directed perpendicular vector'),
@@ -74,13 +87,15 @@ const slit=make('slit','Double Slit','Two paths · point 2 · geometric interpre
 const tube=make('cyclical','Cyclical Interaction in a medium','Alpha Axis oscillation · native laboratory scene',{...camera([-.63,.35],[.38,.30]),amplitude:12,frequency:.6});
 const generator=make('current','Cyclic Current','Native generator · alternating current',{...camera([.43,.9],[.32,.22]),mode:'ac',rpm:36});
 presets.documentary={name:'Documentary · Compalpha (5:20)',opening:'The Compalpha',shots:pilot};
+presets.foundations={name:'Geometric Foundations · 8 scenes',opening:'Space and geometry',shots:foundations};
+presets.hornCompalpha={name:'From horn torus to Compalpha',opening:'R = r — the Alpha Component',shots:[gf('horn'),ca('Compalpha','Cα · native Meronic geometry',1,1,[0,1,2],{axes:false})]};
 presets.mixed2d={name:'Multi-scene 2D demonstration',opening:'Cyclical Interaction and Interference',shots:[card('TUIDG','The Universe as Immaterial Geometry'),...presets.diagrams.shots.map(s=>({...s,scene:'diagrams',transition:'fade'})),slit,{...slit,name:'All three screen points',mode:'all'}]};
 presets.cyclical={name:'Cyclical Interaction laboratory',opening:'Cyclical Interaction',shots:[tube,{...tube,name:'Increased amplitude',amplitude:20}]};
 presets.current={name:'Cyclic Current',opening:'Cyclic Current',shots:[generator,{...generator,name:'Direct cyclic current',mode:'dc+'}]};
 presets.slit={name:'Double Slit',opening:'Double Slit',shots:[slit,{...slit,name:'All three screen points',mode:'all'}]};
-const presetOrder=['documentary','mixed2d','rotating','builder','diagrams','cyclical','current','slit'];
+const presetOrder=['documentary','foundations','hornCompalpha','mixed2d','rotating','builder','diagrams','cyclical','current','slit'];
 function presetShots(id){return presets[id].shots.map(s=>JSON.parse(JSON.stringify({...s,scene:s.scene||id,transition:s.transition||'cut'})));}
-const catalogue=[card('Opening title','The Universe as Immaterial Geometry'),...presetShots('rotating'),...presetShots('builder'),mass('Meron 21','Cuboctahedral construction',21),mass('Meron 303','Meronic Cuboctahedral Network',303),...presetShots('diagrams'),tube,generator,slit];
+const catalogue=[card('Opening title','The Universe as Immaterial Geometry'),...foundations,...presetShots('rotating'),...presetShots('builder'),mass('Meron 21','Cuboctahedral construction',21),mass('Meron 303','Meronic Cuboctahedral Network',303),...presetShots('diagrams'),tube,generator,slit];
 const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
 const lerp=(a,b,t)=>a+(b-a)*t;
 const duration=shots=>shots.reduce((sum,s)=>sum+s.seconds,0);

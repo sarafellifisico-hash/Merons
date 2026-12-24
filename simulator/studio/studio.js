@@ -2,6 +2,7 @@
 const $=id=>document.getElementById(id);
 const T=StudioTimeline,{presets,presetOrder,presetShots,sceneNames,sceneFiles,catalogue,duration,sample}=T;
 const canvas=$('film'),ctx=canvas.getContext('2d',{alpha:false});
+const G=GeometricFoundations;
 const sequence=$('sequence'),resolution=$('resolution'),fps=$('fps'),seek=$('seek');
 const copy=x=>JSON.parse(JSON.stringify(x));
 let shots=[],selected=0,position=0,playing=false,preparing=false,actionVersion=0,viewVersion=0,raf=0,lastFrame=-Infinity,rangeEnd=0,clockOrigin=0,clockStart=0,clockAudio=false;
@@ -16,7 +17,12 @@ const busy=()=>playing||preparing||!!recorder;
 const shotHasCamera=s=>Array.isArray(s?.yaw);
 const shotMin=s=>Math.max(2,Math.ceil(s?.audio?.length||0));
 for(const id of presetOrder){const option=document.createElement('option');option.value=id;option.textContent=presets[id].name;sequence.append(option);}
-catalogue.forEach((s,i)=>{const op=document.createElement('option');op.value=i;op.textContent=sceneNames[s.scene]+' · '+s.name;$('catalogue').append(op);});
+const groups=new Map();
+catalogue.forEach((s,i)=>{
+ const groupName=s.scene==='card'?'Cinematic title cards':s.scene==='foundations'?'Geometric Foundations':'Native Meronic simulators';
+ if(!groups.has(groupName)){const group=document.createElement('optgroup');group.label=groupName;groups.set(groupName,group);$('catalogue').append(group);}
+ const op=document.createElement('option');op.value=i;op.textContent=s.scene==='foundations'?s.name:sceneNames[s.scene]+' · '+s.name;groups.get(groupName).append(op);
+});
 function buttons(){
  const locked=busy();
  for(const el of [sequence,resolution,fps,$('scope'),seek,$('narration'),$('subtitles'),$('titles'),$('catalogue'),$('add-shot'),$('save-project'),$('load-project'),$('export-srt'),...document.querySelectorAll('.direction input,.direction textarea,.direction select,.direction button,.shot button,.segment')])el.disabled=locked;
@@ -52,7 +58,7 @@ function inspector(){
  $('transition').value=s.transition||'cut';$('transcript').value=s.cue?.text||'';
  $('camera-fields').hidden=!shotHasCamera(s);$('zoom').value=s.zoomAdjust||1;$('angle').value=s.angleAdjust||0;updateDirection();
  drawParameters(s);drawKeyframes(s);
- $('audio-info').textContent=s.audio?(s.audio.src.startsWith('audio/')?'Pilot narrator · English · '+s.audio.length.toFixed(1)+'s':'Attached recording · '+s.audio.length.toFixed(1)+'s'):'No narration attached';
+ $('audio-info').textContent=s.audio?(s.audio.src.startsWith('audio/')?'TUIDG standard narrator · English · '+s.audio.length.toFixed(1)+'s':'Attached recording · '+s.audio.length.toFixed(1)+'s'):'No narration attached';
  buttons();
 }
 function nativeField(holder,label,value,config,apply){
@@ -60,7 +66,7 @@ function nativeField(holder,label,value,config,apply){
  lab.textContent=label;input.setAttribute('aria-label',label);
  if(config.options){for(const [v,name] of config.options){const opt=document.createElement('option');opt.value=v;opt.textContent=name;input.append(opt);}}
  else{input.type='number';input.min=config.min;input.max=config.max;input.step=config.step||1;}
- input.value=value;input.onchange=()=>{let v=config.options?input.value:clamp(Number(input.value)||config.min,config.min,config.max);apply(v);updateShot();};
+ input.value=value;input.onchange=()=>{const n=Number(input.value);let v=config.options?input.value:clamp(Number.isFinite(n)?n:config.min,config.min,config.max);apply(v);updateShot();};
  box.append(lab,input);holder.append(box);
 }
 function drawParameters(s){
@@ -68,7 +74,11 @@ function drawParameters(s){
  const grid=document.createElement('div');grid.className='parameter-grid';holder.append(grid);
  const option=(label,key,values)=>nativeField(grid,label,s[key],{options:values},v=>s[key]=v);
  const number=(label,key,min,max,step=1)=>nativeField(grid,label,s[key],{min,max,step},v=>s[key]=v);
- if(s.scene==='rotating'){
+ if(s.scene==='foundations'){
+  nativeField(grid,'Concept',''+s.mode,{options:Object.entries(G.modes).map(([key,info])=>[key,info.name])},v=>{
+   const previous=G.modes[s.mode];if(s.name===previous?.name)s.name=G.modes[v].name;if(s.caption===previous?.caption)s.caption=G.modes[v].caption;s.mode=v;
+  });
+ }else if(s.scene==='rotating'){
   option('Interaction','mode',[['attraction','Attraction'],['repulsion','Repulsion']]);
   for(let i=0;i<2;i++)nativeField(grid,i===0?'Distance start (Dm)':'Distance end (Dm)',s.distance[i],{min:1,max:96,step:1},v=>s.distance[i]=v);
  }else if(s.scene==='builder'){
@@ -98,6 +108,7 @@ function choose(){
 function clearEngines(){viewVersion++;for(const e of engines.values())e.frame.remove();engines.clear();}
 function engineFor(scene){
  if(scene==='card')return Promise.resolve(null);
+ if(scene==='foundations')return Promise.resolve(G);
  if(engines.has(scene))return engines.get(scene).promise;
  const w=canvas.width,h=canvas.height,frame=document.createElement('iframe');frame.title=sceneNames[scene]+' native renderer';frame.style.width=w+'px';frame.style.height=h+'px';frame.tabIndex=-1;frame.setAttribute('aria-hidden','true');
  const entry={frame,adapter:null,promise:null};
@@ -127,13 +138,15 @@ function shotSample(){
 function paint(s,adapter){
  const w=canvas.width,h=canvas.height,u=h/1080;
  const bg=ctx.createLinearGradient(0,0,0,h);bg.addColorStop(0,'#050b17');bg.addColorStop(1,'#02050b');ctx.fillStyle=bg;ctx.fillRect(0,0,w,h);
- if(adapter)adapter.renderAt(s,ctx);
+ if(adapter)adapter.renderAt(s.scene==='foundations'?{...s,showTitles:$('titles').checked}:s,ctx);
  ctx.save();ctx.textBaseline='top';ctx.textAlign='left';
  if(s.scene==='card'){
   const x=w*.1,y=h*.26;
   ctx.fillStyle='#75dce8';ctx.font='600 '+Math.round(31*u)+'px system-ui';ctx.fillText('TUIDG',x,y);
   ctx.fillStyle='#f3f6fb';ctx.font='600 '+Math.round(68*u)+'px system-ui';let bottom=drawText(s.name,x,y+64*u,w*.8,78*u);
   ctx.fillStyle='#aec5d9';ctx.font=Math.round(34*u)+'px system-ui';drawText(s.caption,x,bottom+24*u,w*.79,43*u);
+ }else if(s.scene==='foundations'){
+  // The foundation adapter lays out the conceptual labels and diagrams together.
  }else if($('titles').checked&&s.scene==='diagrams'){
   const x=w*.028,y=h*.075,max=w*.205;ctx.fillStyle='#8fe3ec';ctx.font='600 '+Math.round(20*u)+'px system-ui';ctx.fillText('TUIDG',x,y);
   ctx.fillStyle='#f4f8ff';ctx.font='600 '+Math.round(28*u)+'px system-ui';drawText(s.name,x,y+35*u,max,35*u);
@@ -162,7 +175,7 @@ function paint(s,adapter){
 async function preview(){
  const token=++viewVersion,s=shotSample();
  try{
-  if(s.scene!=='card'&&!engines.get(s.scene)?.adapter)showNotice('Loading original '+sceneNames[s.scene]+' renderer…');
+  if(s.scene!=='card'&&s.scene!=='foundations'&&!engines.get(s.scene)?.adapter)showNotice('Loading original '+sceneNames[s.scene]+' renderer…');
   const adapter=await engineFor(s.scene);
   if(token!==viewVersion||busy())return;
   paint(s,adapter);clearNotice();updateClock();
@@ -170,7 +183,7 @@ async function preview(){
  }catch(e){if(token===viewVersion){showNotice(e.message);status('No replacement geometry is drawn. Choose a supported scene or enable WebGL.');}}
 }
 function drawCurrent(){
- const s=shotSample(),adapter=engines.get(s.scene)?.adapter;
+ const s=shotSample(),adapter=s.scene==='foundations'?G:engines.get(s.scene)?.adapter;
  if(s.scene!=='card'&&!adapter)throw new Error('Native renderer disappeared: '+sceneNames[s.scene]);
  paint(s,adapter);updateClock();
 }
@@ -298,6 +311,7 @@ function validateProject(p){
   if(s.scene!=='card'&&s.scene!=='diagrams'){
    for(const k of ['yaw','pitch','zoom'])if(!Array.isArray(s[k])||s[k].length!==2||!s[k].every(Number.isFinite))throw new Error('Invalid camera path.');
   }
+  if(s.scene==='foundations'&&!Object.hasOwn(G.modes,s.mode))throw new Error('Invalid geometric concept.');
   if(s.scene==='rotating'&&(!Array.isArray(s.distance)||s.distance.length!==2||!s.distance.every(x=>Number.isFinite(x)&&x>=1&&x<=96)||!['attraction','repulsion'].includes(s.mode)))throw new Error('Invalid rotating interaction shot.');
   if(s.scene==='builder'&&(!s.mass&&(!Number.isInteger(s.from)||!Number.isInteger(s.count)||s.from<1||s.from>12||s.count<1||s.count>12)||s.mass&&(!Number.isInteger(s.mass)||s.mass<1||s.mass>303)))throw new Error('Invalid Meron shot.');
   if(s.scene==='diagrams'&&!['compalphas','magnets','triad'].includes(s.mode))throw new Error('Invalid diagram mode.');
