@@ -73,3 +73,89 @@ assert.equal(T.sample(doc,300).surfaceOpacity,1);
 assert.equal(T.sample(doc,299.99).surfaceOpacity,1);
 assert.equal(T.presetShots('metalphaCI').at(-1).ciExpansion,true);
 console.log('PASS: native CI expansion, continuous matched camera at assembly endpoint, monotonic zoom and visibility of all six layers, original audio preserved.');
+
+// Meronic architecture flight — independent seek, continuous camera, canonical
+// growth from one to 21 and cumulative native CI families.
+const growth=T.presetShots('meronicGrowth');
+assert.equal(growth.length,108);assert.equal(T.duration(growth),476);
+assert.equal(growth[0].flightKind,'opening');assert.equal(growth[0].outerLayer,5);
+assert.equal(growth.at(-1).mass,21);assert.equal(growth.at(-1).flightKind,'final');
+for(let i=0;i<5;i++){
+ const pass=growth.slice(2+i*21,2+(i+1)*21);
+ assert.deepEqual(pass.map(s=>s.mass),Array.from({length:21},(_,j)=>j+1));
+ assert.ok(pass.every(s=>s.growthFlight&&s.outerLayer===i+1));
+ assert.equal(pass[0].flightKind,i===0?'hold':'reset');
+ for(const sh of pass.slice(1)){
+  assert.equal(sh.flightKind,'add');
+  assert.equal(sh.transition,'cut');
+  assert.equal(T.sample([sh],0).flight.dock,0);
+  assert.equal(T.sample([sh],sh.seconds*.5).flight.pull,1);
+  assert.deepEqual(T.sample([sh],sh.seconds).flight,{pull:0,dock:1,pan:1});
+ }
+}
+assert.equal(growth.filter(s=>s.audio).length,28);
+const fileDurations=[34.6,40,36,37.5];
+growth.forEach((s,i)=>{
+ if(i){const prev=growth[i-1];assert.ok(Math.abs(Math.sin(prev.yaw[1])-Math.sin(s.yaw[0]))<1e-9);assert.ok(Math.abs(Math.cos(prev.yaw[1])-Math.cos(s.yaw[0]))<1e-9);}
+ if(s.audio){const n=Number(s.audio.src.at(-5));assert.ok(s.audio.offset>=0&&s.audio.offset+s.audio.length<=fileDurations[n]+1e-6);assert.ok(s.audio.length<=s.seconds&&s.cue.end<=s.seconds);}
+ for(let j=0;j<=100;j++){const {pull,dock,pan}=T.growthFlightSample(j/100,s.flightKind);assert.ok([pull,dock,pan].every(x=>Number.isFinite(x)&&x>=0&&x<=1));}
+});
+console.log('PASS: 7:56 growth flight, 5 cumulative passes of 21 native Merons, 28 timed speech cues, continuous orbit and deterministic motion.');
+
+// Evaluate the actual Builder's balanced growth plan, not a duplicate plan,
+// using its bundled Three.js math without requiring a GPU.
+const fs=require('node:fs'),THREE=require('../vendor/three-r128.js');
+require('../core/meronic-core.js');
+const src=fs.readFileSync(require('node:path').join(__dirname,'../scenes/builder-04.js'),'utf8');
+const base=src.slice(src.indexOf('const rawVertices ='),src.indexOf('// New cuboctahedron faces'));
+const nativePlan=src.slice(src.indexOf('function growthPositionKey('),src.indexOf('// === STABLE MERONIC ISOMERS'));
+const native=new Function('THREE','MeronicCore',base+'\nconst MAX_MERON_COUNT=303;\n'+nativePlan+'\nreturn {basePositions,MERON_GROWTH,simulateGrowthPlan};')(THREE,globalThis.MeronicCore);
+const states=native.simulateGrowthPlan(native.MERON_GROWTH.slice(0,21)),seen=new Set();
+states.forEach((state,i)=>{
+ if(i)assert.ok(native.MERON_GROWTH[i].p<i);
+ for(const vertex of native.basePositions){const point=vertex.clone().divideScalar(110).applyQuaternion(state.quaternion).add(state.position);seen.add(point.toArray().map(x=>Math.round(x*1e5)).join(':'));}
+ assert.equal(seen.size,9*(i+1)+3);
+});
+console.log('PASS: actual native balanced plan, docking prefixes 1–21, 192 distinct Alpha Points at Meron 21.');
+
+// Exercise the actual film-only visibility/camera adapter with a Three.js
+// scene graph while substituting only the GPU/native mesh allocation.
+const prepared=src.slice(src.indexOf('  let flightCache=null;'),src.indexOf('  window.MeronicCinema = {'));
+const getFlight=new Function('THREE','native','states',`
+ let cinemaGrowthMode=false,cinemaFlightMode=false,currentMeronCount=1,currentInterMeronDist=0,currentMeridians=36,riRunning=false,triadSeparationAmount=0,metalphaTriadVisible=[],atStructuresVisible=true,currentDistance=Math.sqrt(3),meronGroups=[],meronParent=[];
+ const LAYER_DEFS=[.464,1,12,24,48,96].map(r=>({r}));
+ const universeGroup=new THREE.Group(),camera=new THREE.PerspectiveCamera(52,16/9,.1,10000);
+ const controls=Array.from({length:6},(_,i)=>({dataset:{layer:String(i)},checked:true}));
+ const document={querySelectorAll:()=>controls,getElementById:()=>({checked:false})};
+ let builds=0;
+ function buildUniverse(){
+  builds++;universeGroup.clear();meronParent=native.MERON_GROWTH.slice(0,21).map(s=>s?.p??-1);
+  meronGroups=states.map((state,i)=>{
+   let g=new THREE.Group();g.position.copy(state.position).multiplyScalar(currentDistance);g.quaternion.copy(state.quaternion);
+   g.userData.localComps=native.basePositions.map(v=>{const c=new THREE.Group();c.position.copy(v).multiplyScalar(currentDistance/110);g.add(c);return c;});
+   universeGroup.add(g);return g;
+  });
+ }
+ function updateLayerVisibility(){}
+ ${prepared}
+ return {sampleFlight,get groups(){return meronGroups},get builds(){return builds},controls};
+`)(THREE,native,states);
+const growth1=growth[2],growth2=growth[3],end1=getFlight.sampleFlight(T.sample([growth1],growth1.seconds));
+const start2=getFlight.sampleFlight(T.sample([growth2],0));
+assert.ok(start2.target.distanceTo(end1.target)<1e-9);
+assert.ok(Math.abs(start2.radius-end1.radius)<1e-9);
+assert.equal(getFlight.groups.filter(g=>g.visible).length,1);
+const end2=getFlight.sampleFlight(T.sample([growth2],growth2.seconds));
+assert.equal(getFlight.groups.filter(g=>g.visible).length,2);
+assert.equal(getFlight.groups.filter(g=>g.visible).flatMap(g=>g.userData.localComps.filter(c=>c.visible)).length,21);
+const finalPass=growth.slice(-22,-1);
+const end21=getFlight.sampleFlight(T.sample([finalPass.at(-1)],finalPass.at(-1).seconds));
+assert.equal(getFlight.groups.filter(g=>g.visible).length,21);
+assert.equal(getFlight.groups.flatMap(g=>g.userData.localComps.filter(c=>c.visible)).length,192);
+assert.ok(end21.radius>end2.radius);
+assert.equal(getFlight.controls.filter(c=>c.checked).length,6);
+getFlight.sampleFlight(T.sample([growth1],0));
+assert.equal(getFlight.groups.filter(g=>g.visible).length,1);
+assert.equal(getFlight.controls.filter(c=>c.checked).length,2);
+assert.equal(getFlight.builds,1);
+console.log('PASS: actual adapter with native Three.js transforms, match-cut camera continuity, deduplication, backward seek and one cached build.');

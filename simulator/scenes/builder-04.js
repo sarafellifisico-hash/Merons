@@ -2,6 +2,7 @@
 const OrbitControls = THREE.OrbitControls;
 const cinemaMode = new URLSearchParams(location.search).has("cinema");
 let cinemaGrowthMode = false;
+let cinemaFlightMode = false;
 
 const wrap = document.getElementById('canvas-wrap');
 const scene = new THREE.Scene();
@@ -3828,7 +3829,7 @@ function buildUniverse() {
   riAnimatedCircles = [];
 
   for(let i=0; i<currentMeronCount; i++){
-    const mg = (i===0 || (!cinemaGrowthMode && !buildInteractionActive && i < 69)) ? buildMeronGroup(i) : buildLightweightMeronGroup(i);
+    const mg = (i===0 || (cinemaFlightMode && i<21) || (!cinemaGrowthMode && !buildInteractionActive && i < 69)) ? buildMeronGroup(i) : buildLightweightMeronGroup(i);
     universeGroup.add(mg);
     meronGroups.push(mg);
   }
@@ -7410,6 +7411,82 @@ window.addEventListener('resize',refreshPresentationFrame);
 syncPairUI();
 if(cinemaMode){
   let cinemaGrowthPose=null;
+  // Film-only cache: the real native model is built just once, including all
+  // six CI layers. Each prefix of the Builder's balanced growth plan retains
+  // its exact canonical docking positions and orientations.
+  let flightCache=null;
+  const geometricLerp=(a,b,t)=>a*Math.pow(b/a,t);
+  function prepareFlight(){
+    cinemaGrowthMode=true;cinemaFlightMode=true;
+    currentMeronCount=21;currentInterMeronDist=0;
+    // Native 12-meridian detail prevents redundant outer-circle draw calls
+    // from becoming prohibitively expensive in the 21-Metalpha sequence.
+    currentMeridians=12;riRunning=false;triadSeparationAmount=0;
+    metalphaTriadVisible=[true,true,true,true];atStructuresVisible=true;
+    document.querySelectorAll('.layer-toggle').forEach(cb=>cb.checked=true);
+    document.getElementById('showVectors').checked=false;
+    document.getElementById('showLabels').checked=false;
+    document.getElementById('showEdges').checked=true;
+    document.getElementById('showFaces').checked=true;
+    document.getElementById('showTriades').checked=true;
+    buildUniverse();universeGroup.visible=true;
+    camera.zoom=1;camera.clearViewOffset();camera.updateProjectionMatrix();
+    universeGroup.updateMatrixWorld(true);
+    const poses=meronGroups.map(g=>g.position.clone()),seen=new Set(),duplicates=[],bounds=[],box=new THREE.Box3();
+    const key=p=>[p.x,p.y,p.z].map(x=>Math.round(x*1e5)).join(':');
+    meronGroups.forEach(g=>{
+      const repeated=[];
+      g.userData.localComps.forEach(comp=>{
+        const p=comp.getWorldPosition(new THREE.Vector3()),k=key(p);
+        repeated.push(seen.has(k));seen.add(k);box.expandByPoint(p);
+      });
+      duplicates.push(repeated);
+      const sphere=box.getBoundingSphere(new THREE.Sphere());
+      bounds.push({center:sphere.center.clone(),radius:sphere.radius});
+    });
+    flightCache={poses,duplicates,bounds,layer:-1};
+  }
+  function sampleFlight(shot){
+    if(!cinemaFlightMode||!flightCache)prepareFlight();
+    universeGroup.visible=true;
+    const n=THREE.MathUtils.clamp(Math.round(shot.mass),1,21);
+    const {pull,dock,pan}=shot.flight;
+    const outer=shot.outerLayer;
+    if(flightCache.layer!==outer){
+      document.querySelectorAll('.layer-toggle').forEach(cb=>cb.checked=Number(cb.dataset.layer)<=outer);
+      updateLayerVisibility();flightCache.layer=outer;
+    }
+    const {poses,duplicates,bounds}=flightCache;
+    for(let i=0;i<meronGroups.length;i++){
+      const g=meronGroups[i],incoming=shot.flightKind==='add'&&i===n-1;
+      g.visible=i<n&&(!incoming||dock>0);
+      g.position.copy(poses[i]);
+      if(!g.visible)continue;
+      // The arriving Metalpha is guided from its parent-facing direction.
+      // At the end it is exactly in the native Builder's canonical pose.
+      if(incoming&&dock<1){
+        const direction=poses[i].clone().sub(poses[meronParent[i]]).normalize();
+        g.position.addScaledVector(direction,currentDistance*1.25*(1-dock));
+      }
+      // Shared Alpha Triads coincide at docking: draw each Alpha Point's
+      // native CI geometry only once, avoiding doubled brightness.
+      g.userData.localComps.forEach((c,j)=>c.visible=!duplicates[i][j]||(incoming&&dock<1));
+    }
+    const a=bounds[shot.flightKind==='add'?n-2:n-1],b=bounds[n-1];
+    const center=a.center.clone().lerp(b.center,pan);
+    const half=THREE.MathUtils.degToRad(camera.fov)*.5;
+    const tangent=Math.tan(half)*Math.min(1,camera.aspect);
+    const fit=(r,coverage)=>r/Math.sin(Math.atan(tangent*coverage));
+    const close=bound=>fit(bound.radius+2*LAYER_DEFS[1].r,.60);
+    const currentClose=close(b);
+    const outerExtent=b.radius+2*LAYER_DEFS[outer].r;
+    const approach=shot.flightKind==='add'?currentDistance*1.25:0;
+    const overview=Math.max(currentClose*1.32,fit(outerExtent+approach,.90));
+    const closePath=geometricLerp(close(a),currentClose,pan);
+    const radius=geometricLerp(closePath,overview,pull);
+    return {target:center,radius};
+  }
+
   window.MeronicCinema = {
     renderAt(shot,ctx){
       const w=ctx.canvas.width,h=ctx.canvas.height;
@@ -7417,10 +7494,15 @@ if(cinemaMode){
         renderer.setSize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix();
       }
       let baseRadius,target;
-      if(shot.mass){
+      if(shot.growthFlight&&shot.flight){
         if(metalphaAssembly.active)metalphaAssembly.leave();
+        const pose=sampleFlight(shot);target=pose.target;baseRadius=pose.radius;
+      }else if(shot.mass){
+        if(metalphaAssembly.active)metalphaAssembly.leave();
+        const wasFlight=cinemaFlightMode;cinemaFlightMode=false;
+        if(wasFlight){flightCache=null;currentMeridians=36;}
         const mass=THREE.MathUtils.clamp(Math.round(shot.mass),1,MAX_MERON_COUNT);
-        if(!cinemaGrowthMode||mass!==currentMeronCount){
+        if(wasFlight||!cinemaGrowthMode||mass!==currentMeronCount){
           cinemaGrowthMode=true;
           currentMeronCount=mass;currentInterMeronDist=0;
           document.querySelectorAll('.layer-toggle').forEach(cb=>cb.checked=false);
@@ -7434,6 +7516,11 @@ if(cinemaMode){
         }
         target=cinemaGrowthPose.target;baseRadius=cinemaGrowthPose.radius;
       }else{
+        if(cinemaFlightMode){
+          cinemaFlightMode=false;flightCache=null;cinemaGrowthMode=false;
+          currentMeridians=36;currentMeronCount=1;
+          buildUniverse();
+        }
         baseRadius=metalphaAssembly.cinemaSample(shot);target=new THREE.Vector3();
       }
       const radius=baseRadius*shot.zoom,cp=Math.cos(shot.pitch);

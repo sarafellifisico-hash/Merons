@@ -74,7 +74,7 @@ function nativeField(holder,label,value,config,apply){
  box.append(lab,input);holder.append(box);
 }
 function drawParameters(s){
- const holder=$('parameters');holder.replaceChildren();holder.hidden=s.scene==='card'||!!s.ciExpansion;
+ const holder=$('parameters');holder.replaceChildren();holder.hidden=s.scene==='card'||!!s.ciExpansion||!!s.growthFlight;
  const grid=document.createElement('div');grid.className='parameter-grid';holder.append(grid);
  const option=(label,key,values)=>nativeField(grid,label,s[key],{options:values},v=>s[key]=v);
  const number=(label,key,min,max,step=1)=>nativeField(grid,label,s[key],{min,max,step},v=>s[key]=v);
@@ -128,7 +128,7 @@ function engineFor(scene){
    }catch{}
    if(++tries<80)setTimeout(poll,200);else fail(sceneNames[scene]+': original renderer did not start. Check WebGL or reload.');
   };
-  frame.src='../scenes/'+sceneFiles[scene]+'?cinema=1&v=4';$('engine').append(frame);setTimeout(poll,100);
+  frame.src='../scenes/'+sceneFiles[scene]+'?cinema=1&v=6';$('engine').append(frame);setTimeout(poll,100);
  });
  engines.set(scene,entry);return entry.promise;
 }
@@ -368,7 +368,7 @@ $('move-up').onclick=()=>move(-1);$('move-down').onclick=()=>move(1);
 function downloadFile(name,content,type){const url=URL.createObjectURL(new Blob([content],{type}));const a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
 $('save-project').onclick=()=>downloadFile('TUIDG-film-project.json',JSON.stringify({format:'TUIDG-Cinematic-Studio',version:2,shots,resolution:resolution.value,fps:fps.value,exportMode:$('export-mode').value,exportFormat:$('export-format').value,narration:$('narration').checked,subtitles:$('subtitles').checked,titles:$('titles').checked},null,2),'application/json');
 $('load-project').onclick=()=>$('project-input').click();
-const safeSrc=s=>typeof s==='string'&&(/^audio\/pilot-0[0-7]\.mp3$/.test(s)||/^data:audio\/[\w.+-]+;base64,[A-Za-z0-9+/=]+$/.test(s));
+const safeSrc=s=>typeof s==='string'&&(/^audio\/(?:pilot-0[0-7]|growth-0[0-3])\.mp3$/.test(s)||/^data:audio\/[\w.+-]+;base64,[A-Za-z0-9+/=]+$/.test(s));
 function validateProject(p){
  if(p.format!=='TUIDG-Cinematic-Studio'||p.version!==2||!Array.isArray(p.shots)||!p.shots.length||p.shots.length>300)throw new Error('Invalid Studio project.');
  return p.shots.map(v=>{
@@ -386,6 +386,7 @@ function validateProject(p){
   if(s.scene==='foundations'&&!Object.hasOwn(G.modes,s.mode))throw new Error('Invalid geometric concept.');
   if(s.scene==='rotating'&&(!Array.isArray(s.distance)||s.distance.length!==2||!s.distance.every(x=>Number.isFinite(x)&&x>=1&&x<=96)||!['attraction','repulsion'].includes(s.mode)))throw new Error('Invalid rotating interaction shot.');
   if(s.scene==='builder'&&(!s.mass&&(!Number.isInteger(s.from)||!Number.isInteger(s.count)||s.from<1||s.from>12||s.count<1||s.count>12)||s.mass&&(!Number.isInteger(s.mass)||s.mass<1||s.mass>303)))throw new Error('Invalid Meron shot.');
+  if(s.growthFlight!==undefined&&(s.growthFlight!==true||s.scene!=='builder'||!Number.isInteger(s.mass)||s.mass<1||s.mass>21||!Number.isInteger(s.outerLayer)||s.outerLayer<1||s.outerLayer>5||!['opening','hold','reset','add','final'].includes(s.flightKind)||(s.flightKind==='add'&&s.mass<2)))throw new Error('Invalid growth flight shot.');
   if(s.ciExpansion!==undefined&&(s.ciExpansion!==true||s.scene!=='builder'||s.mass||s.from!==12||s.count!==12||!s.completeSurface||JSON.stringify(s.layers)!=='[0,1,2,3,4,5]'))throw new Error('Invalid CI expansion shot.');
   if(s.completeSurface!==undefined&&(s.completeSurface!==true||s.scene!=='builder'||s.mass||s.count!==12))throw new Error('Invalid completed Metalpha surface.');
   if(s.scene==='diagrams'&&!['compalphas','magnets','triad'].includes(s.mode))throw new Error('Invalid diagram mode.');
@@ -421,4 +422,6 @@ seek.oninput=()=>{position=+seek.value;selected=sample(shots,position).index;dra
 for(const id of ['titles','subtitles'])$(id).onchange=()=>preview();
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&!offlineJob){if(recorder)stopRecording();else if(playing)pause();if(preparing)actionVersion++;}});
 addEventListener('beforeunload',()=>{offlineJob?.controller.abort();stream?.getVideoTracks().forEach(t=>t.stop());stopVoice();audioCtx?.close();if(generatedUrl)URL.revokeObjectURL(generatedUrl);});
+const requestedProject=new URLSearchParams(location.search).get('project');
+if(requestedProject&&Object.hasOwn(presets,requestedProject))sequence.value=requestedProject;
 choose();
