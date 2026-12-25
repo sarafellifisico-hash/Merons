@@ -6493,6 +6493,7 @@ const metalphaAssembly = (() => {
     const key=shot.from+':'+shot.count+':'+layers.join(',')+':'+(shot.axes!==false)+':'+Boolean(shot.ciExpansion)+':'+Boolean(shot.completeSurface);
     document.querySelectorAll('.ma-ci-toggle').forEach(cb=>cb.checked=layers.includes(+cb.dataset.layer));
     $('maAxes').checked=shot.axes!==false;
+    if(shot.editMode==='assembly'){$('maBonds').checked=shot.edges;$('maFaces').checked=shot.faces;}else{$('maBonds').checked=true;$('maFaces').checked=true;}
     if(key!==cinemaKey||shot.phase<cinemaProgress){
       cinemaOuterMeridians(false);
       guidedTo(shot.from,false);
@@ -6504,6 +6505,7 @@ const metalphaAssembly = (() => {
       }else{fit();cinemaRadius=camera.position.distanceTo(controls.target);cinemaStartRadius=cinemaRadius;}
       cinemaKey=key;
     }
+    if(shot.editMode==='assembly')syncVisible();
     cinemaProgress=shot.phase;
     if(transition)frame(transition.start+motionMs*Math.min(1,Math.max(0,shot.phase)));
     cinemaSurface(shot.surfaceOpacity||0);
@@ -6514,6 +6516,7 @@ const metalphaAssembly = (() => {
       const a=cinemaFitLayer(fromLayer),b=cinemaFitLayer(toLayer);
       return a*Math.pow(b/a,cameraT);
     }
+    if(shot.editMode==='assembly'&&layers.length)return cinemaFitLayer(Math.max(...layers));
     const t=shot.phase*shot.phase*(3-2*shot.phase);
     return cinemaStartRadius*Math.pow(cinemaRadius/cinemaStartRadius,t);
   }
@@ -7551,11 +7554,11 @@ if(cinemaMode){
   // Native Compare geometry for the film, without entering the interactive
   // comparison UI. Same growth plans, faces, edges, points, and Alpha axes.
   let filmIsomerCache=null;
-  function prepareFilmIsomers(mass){
+  function prepareFilmIsomers(mass,allowSingle=false){
     if(filmIsomerCache?.mass===mass)return filmIsomerCache;
     releaseFilmIsomers();
     const varieties=getMeronicVarieties(mass,2);
-    if(varieties.length!==2)throw new Error('Two distinct native Meronic isomers are required.');
+    if(!varieties.length||(!allowSingle&&varieties.length!==2))throw new Error('Two distinct native Meronic isomers are required.');
     const splitScene=new THREE.Scene();
     const roots=varieties.map((variant,index)=>{
       const root=buildComparisonVariantRoot(variant,index);
@@ -7581,7 +7584,8 @@ if(cinemaMode){
     filmIsomerCache=null;
   }
   function renderFilmIsomers(shot,ctx,w,h){
-    const model=prepareFilmIsomers(shot.mass);
+    const model=prepareFilmIsomers(shot.mass,shot.editMode==='compare');
+    model.roots.forEach(root=>root.userData.axisGroup.visible=shot.axes!==false);
     const cellWidth=Math.floor(w/2),top=Math.round(h*.235),bottom=Math.round(h*.13);
     const viewHeight=Math.max(1,h-top-bottom),inset=Math.round(w*.014);
     const viewWidth=Math.max(1,cellWidth-inset*2);
@@ -7604,7 +7608,8 @@ if(cinemaMode){
         renderer.clear(true,true,true);
         view.aspect=aspect;view.updateProjectionMatrix();
         view.position.set(radius*cp*Math.sin(shot.yaw),radius*Math.sin(shot.pitch),radius*cp*Math.cos(shot.yaw));
-        view.lookAt(0,0,0);renderer.render(model.splitScene,view);
+        view.lookAt(0,0,0);if(shot.panX||shot.panY){const shift=new THREE.Vector3(shot.panX||0,shot.panY||0,0).multiplyScalar(radius*.7).applyQuaternion(view.quaternion);view.position.add(shift);}
+        renderer.render(model.splitScene,view);
       });
       ctx.drawImage(renderer.domElement,0,0,w,h);
     }finally{
@@ -7624,21 +7629,98 @@ if(cinemaMode){
       ctx.fillStyle='#9ab5cf';ctx.font=Math.round(21*u)+'px system-ui';
       ctx.fillText(shot.mass+' Metalphas · '+variant.sourceLabel,x,h*.201,cellWidth*.92);
     });
+    if(model.roots.length===1){ctx.fillStyle='#aec5d9';ctx.font=Math.round(24*u)+'px system-ui';ctx.fillText('No second native isomer',cellWidth*1.5,h*.5,cellWidth*.9);}
     ctx.restore();
   }
 
+  // Declarative Studio shots use the same native construction and CI meshes.
+  let editableMode=null,editStructure=null,magnetDiffuse=null,bodyStateKey='';
+  function editedGrowth(shot){
+    const n=shot.mass,count=Math.max(n,shot.capacity||n),detail=shot.meridians;
+    if(!cinemaFlightMode||!flightCache||flightCache.count!==count||flightCache.meridians!==detail||flightCache.axes!==shot.axes)prepareFlight(count,detail,shot.axes);
+    const layerKey='editor:'+shot.layers.join(',');
+    if(flightCache.layer!==layerKey){
+      document.querySelectorAll('.layer-toggle').forEach(cb=>cb.checked=shot.layers.includes(+cb.dataset.layer));
+      updateLayerVisibility();flightCache.layer=layerKey;
+    }
+    const {poses,duplicates,bounds}=flightCache;
+    const dock=shot.arrival?.progress??1;
+    meronGroups.forEach((g,i)=>{
+      const incoming=i===n-1&&shot.arrival&&n>1;
+      g.visible=i<n&&(!incoming||dock>0);g.position.copy(poses[i]);
+      if(incoming&&dock<1)g.position.addScaledVector(poses[i].clone().sub(poses[meronParent[i]]).normalize(),currentDistance*(1-dock));
+      g.userData.localComps.forEach((c,j)=>c.visible=!duplicates[i][j]||(incoming&&dock<1));
+      g.userData.faceGroup.visible=shot.faces;g.userData.edgeGroup.visible=shot.edges;g.userData.triadeGroup.visible=shot.triads;
+    });
+    const b=bounds[n-1],a=bounds[Math.max(0,n-2)],center=shot.arrival?a.center.clone().lerp(b.center,dock):b.center.clone();
+    const bound=shot.arrival?THREE.MathUtils.lerp(a.radius,b.radius,dock):b.radius;
+    const extent=shot.layers.length?2*LAYER_DEFS[Math.max(...shot.layers)].r:1;
+    const tangent=Math.tan(THREE.MathUtils.degToRad(camera.fov/2))*Math.min(1,camera.aspect);
+    return {target:center,radius:(bound+extent+0.1)/Math.sin(Math.atan(tangent*.82))};
+  }
+  function editedStructure(shot){
+    if(editStructure!==shot.mass||!cinemaGrowthMode){
+      cinemaFlightMode=false;flightCache=null;cinemaGrowthMode=true;currentMeronCount=shot.mass;currentInterMeronDist=0;
+      document.querySelectorAll('.layer-toggle').forEach(cb=>cb.checked=false);
+      document.getElementById('showLabels').checked=false;buildUniverse();editStructure=shot.mass;
+      const pose=getCurrentStructureCameraPose();cinemaGrowthPose={target:pose.target.clone(),radius:pose.position.distanceTo(pose.target)};
+    }
+    for(const k of ['Vectors','Faces','Edges','Triades'])document.getElementById('show'+k).checked=shot[{Vectors:'axes',Faces:'faces',Edges:'edges',Triades:'triads'}[k]];
+    updateVectorVisibility();meronGroups.forEach(g=>{g.userData.faceGroup.visible=shot.faces;g.userData.edgeGroup.visible=shot.edges;g.userData.triadeGroup.visible=shot.triads;});
+    universeGroup.visible=true;return cinemaGrowthPose;
+  }
+  function editedMagnet(shot){
+    if(!magnetGravity.active)setMagnetGravityMode(true);
+    if(!magnetDiffuse)magnetDiffuse=magnetGravity.axes.map((a,i)=>{
+      const y=2*((i*.61803398875+.23)%1)-1,phi=i*2.39996322973,r=Math.sqrt(1-y*y);
+      return new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),new THREE.Vector3(r*Math.cos(phi),y,r*Math.sin(phi)));
+    });
+    magnetGravity.transition=null;magnetGravity.gap=shot.gap;positionMagnetGravity();
+    magnetGravity.axes.forEach((a,i)=>{if(shot.mode==='aligned')a.ca.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),new THREE.Vector3(0,i<24?1:-1,0));else a.ca.quaternion.copy(magnetDiffuse[i]);});
+    magnetGravity.ciMaterial.uniforms.globalOpacity.value=shot.opacity;
+    magnetGravity.bodies.forEach(b=>{b.shellMaterial.opacity=shot.bodyOpacity;b.edgeMaterial.opacity=Math.min(1,shot.bodyOpacity*1.5);});
+    fitMagnetGravityCamera();return {target:new THREE.Vector3(),radius:camera.position.length()};
+  }
+  function editedBodies(shot){
+    const b=window.meronicBodyEditor;if(!b.active){b.enter();bodyStateKey='';}
+    const key=[shot.gap,shot.opacity,shot.exOpacity,shot.bodyOpacity,shot.circles].join(':');
+    if(bodyStateKey!==key){
+      b.select(null);b.bodies[0].group.position.set(0,24,-(shot.gap+4)/2);b.bodies[1].group.position.set(0,24,(shot.gap+4)/2);
+      document.getElementById('be-ci-opacity').value=shot.opacity;document.getElementById('be-ci-opacity').oninput();
+      document.getElementById('be-exc-opacity').value=shot.exOpacity;document.getElementById('be-exc-opacity').oninput();
+      document.getElementById('be-exc').checked=shot.circles;document.getElementById('be-grid').checked=false;document.getElementById('be-grid').onchange();
+      b.bodies.forEach(x=>x.shell.material.opacity=shot.bodyOpacity);b.update();bodyStateKey=key;
+    }
+    return {target:new THREE.Vector3(0,24,0),radius:Math.max(100,(shot.gap+60)*1.4)};
+  }
   window.MeronicCinema = {
     renderAt(shot,ctx){
       const w=ctx.canvas.width,h=ctx.canvas.height;
       if(renderer.domElement.width!==w||renderer.domElement.height!==h){
         renderer.setSize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix();
       }
-      if(shot.isomerComparison){
+      const mode=shot.editMode||null;
+      if(mode!==editableMode){
+        if(magnetGravity.active)setMagnetGravityMode(false);
+        if(window.meronicBodyEditor?.active)window.meronicBodyEditor.leave();
+        if(metalphaAssembly.active)metalphaAssembly.leave();
+        cinemaFlightMode=false;flightCache=null;cinemaGrowthMode=false;editStructure=null;currentMeridians=36;editableMode=mode;
+      }
+      if(shot.isomerComparison||mode==='compare'){
         renderFilmIsomers(shot,ctx,w,h);return;
       }
       releaseFilmIsomers();
       let baseRadius,target,direction;
-      if(shot.growthFlight&&shot.flight){
+      if(mode==='growth'){const p=editedGrowth(shot);target=p.target;baseRadius=p.radius;}
+      else if(mode==='structure'){const p=editedStructure(shot);target=p.target;baseRadius=p.radius;}
+      else if(mode==='magnet'){const p=editedMagnet(shot);target=p.target;baseRadius=p.radius;}
+      else if(mode==='bodies'){const p=editedBodies(shot);target=p.target;baseRadius=p.radius;}
+      else if(mode==='assembly'){
+        const n=shot.count,arrival=shot.arrival;
+        baseRadius=metalphaAssembly.cinemaSample({...shot,from:arrival?Math.max(1,arrival.from):n,count:n,phase:arrival?.progress??1,completeSurface:n===12&&shot.faces,surfaceOpacity:n===12&&shot.faces?1:0});
+        target=new THREE.Vector3();
+      }
+      else if(shot.growthFlight&&shot.flight){
         if(metalphaAssembly.active)metalphaAssembly.leave();
         const pose=sampleFlight(shot);target=pose.target;baseRadius=pose.radius;direction=pose.direction;
       }else if(shot.mass){
@@ -7676,7 +7758,12 @@ if(cinemaMode){
       controls.target.copy(target);
       camera.position.set(radius*cp*Math.sin(yaw),radius*Math.sin(pitch),radius*cp*Math.cos(yaw)).add(target);
       camera.lookAt(controls.target);
+      if(shot.panX||shot.panY){
+        const shift=new THREE.Vector3(shot.panX||0,shot.panY||0,0).multiplyScalar(radius*.7).applyQuaternion(camera.quaternion);
+        camera.position.add(shift);controls.target.add(shift);camera.lookAt(controls.target);
+      }
       syncEnergyCILines();
+      if(mode==='growth')energyCIMaterialCache.forEach(mat=>{if(mat)mat.uniforms.lineOpacity.value*=shot.opacity;});
       // Fade the native ribbon shaders, never scale the geometry. syncEnergyCI-
       // Lines resets their base opacity on every frame, including subsequent shots.
       if(shot.ciExpansion&&shot.reveal)energyCIMaterialCache.forEach((mat,i)=>{

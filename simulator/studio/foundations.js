@@ -31,7 +31,7 @@ function projection(yaw,pitch,zoom,cx,cy,unit,perspective=true){
 function renderAt(s,ctx){
  const w=ctx.canvas.width,h=ctx.canvas.height,u=h/1080,p=clamp(s.local/Math.max(.01,s.seconds)),v=s.mode;
  const titles=s.showTitles!==false,x0=titles?.40*w:0,cx=titles?.70*w:w*.5,cy=h*.46,unit=Math.min(w*.071,h*.139), yaw=Number.isFinite(s.yaw)?s.yaw:.70,pitch=Number.isFinite(s.pitch)?s.pitch:.34,zoom=Number.isFinite(s.zoom)?s.zoom:1;
- const project=projection(yaw,pitch,zoom,cx,cy,unit);
+ const project=projection(yaw,pitch,zoom,cx-(s.panX||0)*w*.36,cy+(s.panY||0)*h*.36,unit);
  ctx.save();ctx.textBaseline='middle';ctx.lineCap='round';ctx.lineJoin='round';
  const bg=ctx.createRadialGradient(cx,cy,0,cx,cy,h*.68);bg.addColorStop(0,'#122942');bg.addColorStop(.48,'#0a1426');bg.addColorStop(1,'#040911');ctx.fillStyle=bg;ctx.fillRect(0,0,w,h);
  // Preserve the caption zone and keep geometry independent of the left text column.

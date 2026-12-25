@@ -245,7 +245,11 @@
         camera.distance * cp * Math.cos(camera.yaw)
       ];
       var projection = mat4Perspective(42 * Math.PI / 180, cssWidth / cssHeight, 0.02, 100);
-      var view = mat4LookAt(eye, [0, 0, 0], [0, 1, 0]);
+      var target=[0,0,0];
+      if(state.cinemaPan){const [px,py]=state.cinemaPan,d=camera.distance*.7;
+        target=[d*(px*Math.cos(camera.yaw)-py*Math.sin(camera.pitch)*Math.sin(camera.yaw)),d*py*Math.cos(camera.pitch),d*(-px*Math.sin(camera.yaw)-py*Math.sin(camera.pitch)*Math.cos(camera.yaw))];
+        eye=eye.map((x,i)=>x+target[i]);}
+      var view = mat4LookAt(eye, target, [0, 1, 0]);
       viewProjection.set(mat4Multiply(projection, view));
     }
 
@@ -1026,8 +1030,7 @@
       drawInteractionLine();
       drawIntraInteractionCircles();
       drawCommonInteractionCircle();
-      drawAxis(centers.left, configurations.left);
-      drawAxis(centers.right, configurations.right);
+      if(state.cinemaAxes!==false){drawAxis(centers.left, configurations.left);drawAxis(centers.right, configurations.right);}
       drawConnector(interactionCircleLabelPoint(), document.getElementById("label-circles"));
       drawIntraContactConnector(document.getElementById("label-intra-contact"));
       drawConnector(axisEndpoint(centers.left, configurations.left), document.getElementById("label-axis-a"));
@@ -1529,7 +1532,7 @@
           state.cameraPhase = "idle"; state.settledProgress = 1;
           state.distanceAnimationRunning = false; state.cameraAutoRotate = false;
           state.mode = shot.mode; state.repulsionDirection = 1;
-          state.labels = false; state.cciDashOffset = (shot.time * CCI_FLOW_PIXELS_PER_SECOND) % 10000;
+          state.labels = false; state.ciOpacity=shot.opacity??1;state.cinemaAxes=shot.axes;state.cinemaPan=[shot.panX||0,shot.panY||0]; state.cciDashOffset = ((shot.motionTime??shot.time) * CCI_FLOW_PIXELS_PER_SECOND) % 10000;
           state.camera.yaw = shot.yaw; state.camera.pitch = shot.pitch;
           state.camera.distance = cameraTargetForDistance(state.distance, shot.zoom);
           if (cssWidth !== window.innerWidth || cssHeight !== window.innerHeight) resize();

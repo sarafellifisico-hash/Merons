@@ -13,12 +13,7 @@ function framePlan(seconds,fps){
  return {total,at(i){if(i<0||i>=total)throw Error('Frame index outside export.');const start=Math.round(i*1e6/fps),end=Math.min(Math.round(seconds*1e6),Math.round((i+1)*1e6/fps));return {timestamp:start,duration:end-start,time:i/fps};}};
 }
 function narrationPlan(rows,range){
- return rows.flatMap(({s,start,end})=>{
-  if(!s.audio)return [];
-  const a=s.audio,from=Math.max(start,range.start),skip=from-start;
-  const duration=Math.min(a.length-skip,end-from,range.end-from);
-  return duration>0?[{src:a.src,offset:a.offset+skip,when:from-range.start,duration}]:[];
- });
+ return (root.StudioEditor||(typeof module!=='undefined'?require('./editor-model.js'):null)).audioPlan(rows,range);
 }
 function bitrate(width,height,fps){
  return Math.min(18000000,Math.max(1500000,Math.round(width*height*fps*.095)));
@@ -59,7 +54,7 @@ async function mixNarration(plan,seconds,signal){
  for(const clip of plan){
   abort(signal);const buffer=await cache.get(clip.src),span=Math.min(clip.duration,buffer.duration-clip.offset);
   if(!(span>0))throw Error('Narration offset is beyond the attached recording.');
-  const source=context.createBufferSource();source.buffer=buffer;source.connect(context.destination);source.start(clip.when,clip.offset,span);
+  const source=context.createBufferSource();source.buffer=buffer;if(clip.gain!==undefined){const gain=context.createGain();gain.gain.value=clip.gain;source.connect(gain);gain.connect(context.destination);}else source.connect(context.destination);source.start(clip.when,clip.offset,span);
  }
  const mixed=await context.startRendering();abort(signal);return mixed;
 }

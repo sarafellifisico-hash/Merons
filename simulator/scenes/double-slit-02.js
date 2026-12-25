@@ -108,9 +108,12 @@
     if(cinemaMode){
       window.MeronicCinema={renderAt(shot,out){
         if(pointMode!==shot.mode)setPointMode(shot.mode);
-        if(caMode!=='simple')setCaMode('simple');
-        time=shot.time;camera.yaw=shot.yaw;camera.pitch=shot.pitch;
-        camera.distance=26*shot.zoom;camera.orthographic=false;
+        if(caMode!==(shot.representation||'simple'))setCaMode(shot.representation||'simple');
+        rows.forEach(row=>{row.amplitude=shot.amplitude??8;row.frequency=shot.frequency??6;});
+        ui.ciOpacity.value=shot.opacity??.50;ui.showEA.checked=shot.axes!==false;ui.showCI.checked=shot.circles!==false;slitOpen.s1=shot.slit1!==false;slitOpen.s2=shot.slit2!==false;
+        time=shot.motionCycles!==undefined?shot.motionCycles/(rows[0].frequency||1):shot.time;camera.yaw=shot.yaw;camera.pitch=shot.pitch;
+        camera.distance=26*shot.zoom;camera.orthographic=false;camera.target=V(-.3,0,0);
+        if(shot.panX||shot.panY){const B=basis();camera.target=add(camera.target,add(mul(B.right,(shot.panX||0)*camera.distance*.7),mul(B.up,(shot.panY||0)*camera.distance*.7)));}
         draw();out.drawImage(canvas,0,0,out.canvas.width,out.canvas.height);
       }};
     }else requestAnimationFrame(animate);

@@ -362,8 +362,9 @@
         if(renderer.domElement.width!==w||renderer.domElement.height!==h){renderer.setSize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix();}
         const r=distance*shot.zoom,p=shot.pitch,y=shot.yaw;
         controls.target.copy(target);camera.position.set(r*Math.cos(p)*Math.sin(y),r*Math.sin(p),r*Math.cos(p)*Math.cos(y)).add(target);
-        camera.lookAt(target);running=true;mode.value=shot.mode;rpm=shot.rpm||36;
-        magnets.rotation.x=shot.time*rpm*Math.PI*2/60;
+        camera.lookAt(target);if(shot.panX||shot.panY){const shift=new THREE.Vector3(shot.panX||0,shot.panY||0,0).multiplyScalar(r*.7).applyQuaternion(camera.quaternion);camera.position.add(shift);controls.target.add(shift);}
+        running=shot.motion!==false;mode.value=shot.mode;rpm=shot.rpm??36;maxAmplitude=(shot.amplitude??45)*Math.PI/180;
+        magnets.rotation.x=(shot.motionCycles??(shot.time*rpm/60))*Math.PI*2;
         const now=performance.now();last=now;animate(now);out.drawImage(renderer.domElement,0,0,w,h);
       }};
     }else requestAnimationFrame(animate);

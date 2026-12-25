@@ -245,13 +245,14 @@
       renderAt(shot,out){
         if(mode!==shot.mode)selectMode(shot.mode);
         playing=true;amp.value=shot.amplitude;freq.value=shot.frequency;
-        time=shot.time*(+freq.value)*Math.PI*.9;
+        time=(shot.motionCycles??(shot.time*(+freq.value)))*Math.PI*.9;
         // Keep the original logical 1040² diagram, rendered at export resolution.
         const h=out.canvas.height, w=out.canvas.width, side=Math.round(h*.96);
         if(canvas.width!==side||canvas.height!==side){canvas.width=side;canvas.height=side;}
         ctx.setTransform(side/1040,0,0,side/1040,0,0);
         draw();
-        out.drawImage(canvas, Math.round((w-side)/2),Math.round((h-side)/2),side,side);
+        const scale=shot.cameraKeys?.length?1/shot.zoom:1, size=side*scale;
+        out.drawImage(canvas, Math.round((w-size)/2-(shot.panX||0)*w*.5),Math.round((h-size)/2+(shot.panY||0)*h*.5),size,size);
       }
     };
   }else requestAnimationFrame(animate);

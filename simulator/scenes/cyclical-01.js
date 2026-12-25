@@ -1409,8 +1409,9 @@
                 const r=cinemaRadius*shot.zoom,p=shot.pitch,y=shot.yaw;
                 controls.target.copy(cinemaTarget);
                 camera.position.set(r*Math.cos(p)*Math.sin(y),r*Math.sin(p),r*Math.cos(p)*Math.cos(y)).add(cinemaTarget);
-                camera.lookAt(cinemaTarget);amplitude=shot.amplitude*Math.PI/180;frequency=shot.frequency;
-                envelopeAtChange=1;gammaDamping=0;oscillationPhase=2*Math.PI*frequency*shot.time;
+                camera.lookAt(cinemaTarget);if(shot.panX||shot.panY){const shift=new THREE.Vector3(shot.panX||0,shot.panY||0,0).multiplyScalar(r*.7).applyQuaternion(camera.quaternion);camera.position.add(shift);controls.target.add(shift);}
+                amplitude=shot.amplitude*Math.PI/180;frequency=shot.frequency;
+                envelopeAtChange=1;gammaDamping=0;oscillationPhase=2*Math.PI*(shot.motionCycles??(frequency*shot.time));
                 const now=performance.now();lastFrameTime=now*.001;
                 animate(now);out.drawImage(renderer.domElement,0,0,w,h);
             }};

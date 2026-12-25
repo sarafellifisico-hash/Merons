@@ -277,7 +277,7 @@ function sample(shots,t,adjust={zoom:1,angle:0}){
  t=clamp(t,0,duration(shots));let offset=0,index=0;
  while(index<shots.length-1&&t>=offset+shots[index].seconds){offset+=shots[index].seconds;index++;}
  const shot=shots[index],local=t-offset,p=clamp(local/shot.seconds,0,1),ease=p*p*(3-2*p);
- const result={...shot,index,local,time:t,phase:clamp(p/.55,0,1)};
+ let result={...shot,index,local,time:t,phase:clamp(p/.55,0,1)};
  for(const key of ['yaw','pitch','zoom','distance'])if(Array.isArray(shot[key]))result[key]=lerp(...shot[key],shot.growthFlight&&key==='yaw'?p:ease);
  if(shot.growthFlight)result.flight=shot.frontDock?dockingFlightSample(p,shot.flightKind,shot.endWide):growthFlightSample(p,shot.flightKind);
  if(shot.ciExpansion){
@@ -285,6 +285,8 @@ function sample(shots,t,adjust={zoom:1,angle:0}){
   result.caption=result.reveal.activeLayer===1?'CiM · CM — intrameronic and meronic circles':expansionNames[result.reveal.activeLayer];
  }
  if(shot.completeSurface)result.surfaceOpacity=shot.ciExpansion?1:ease01((p-.57)/.30);
+ const E=root.StudioEditor||(typeof module!=='undefined'?require('./editor-model.js'):null);
+ if(E){result=E.keyState(shot,local,result);result=E.eventSample(shot,local,result);}
  if(result.yaw!==undefined)result.yaw+=adjust.angle||0;
  if(result.zoom!==undefined)result.zoom*=adjust.zoom||1;
  return result;
