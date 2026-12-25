@@ -245,9 +245,31 @@ shortNarration(short21,12);
 const short69=shortShot(69,5,'jump',12,'Meron Nonahexacontalpha · Meron 69','69 Metalphas · 624 distinct Compalphas · nucleus and geometric periphery');
 shortNarration(short69,13);
 presets.meronicGrowth={name:'Documentary · Meronic Architecture (1–9, 21, 69)',opening:'The Meronic nucleus and its periphery',shots:shortFlight};
-const presetOrder=['documentary','meronicGrowth','metalphaCI','meronicGrowthLong','original','foundations','hornCompalpha','mixed2d','rotating','builder','diagrams','cyclical','current','slit'];
+// Keep the original 2:57 and 7:56 edits intact. Extend by reference to
+// their immutable source shots; every editable project gets deep copies.
+const isomerRows=[
+ {start:.3,end:11.6,text:'In the Meronic Model, there are no protons, neutrons, electrons, or particles of any kind. Different Merons arise through the addition of Metalphas.'},
+ {start:12.3,end:25.6,text:'Here are two geometric isomers of Meron twenty-three. Both contain exactly twenty-three Metalphas, but their outer units occupy different positions. Their meronic mass is the same.'},
+ {start:26.3,end:40.6,text:'If these isomers could be isolated in pure form, they might yield substances with different physical or chemical properties. This possibility is a prediction to be tested experimentally.'}
+];
+function isomerNarration(shot,index){
+ const row=isomerRows[index],base=[0,12,26][index];
+ return {...shot,audio:{src:'audio/growth-isomers.mp3',offset:base,length:shot.seconds},cue:{start:row.start-base,end:row.end-base,text:row.text}};
+}
+const particleStatement=isomerNarration({...shortFlight[1],seconds:12,name:'A single geometric building block',caption:'Meronic Model · Different Merons through addition of Metalphas'},0);
+const compare23=make('builder','Meron 23 · geometric isomers','Same meronic mass · different structural arrangement',{
+ seconds:14,mass:23,isomerComparison:true,axes:true,transition:'fade',...camera([.82,1.62],[-.60,-.43],[1,1])
+});
+const isomerStructure=isomerNarration(compare23,1);
+const isomerPrediction=isomerNarration({...compare23,seconds:15,name:'Meronic isomers · a testable prediction',
+ caption:'Could isolated isomers produce distinct pure substances?',transition:'cut',...camera([1.62,2.42],[-.43,-.28],[1,1])},2);
+presets.meronicGrowthIsomers={name:'Documentary · Meronic Architecture + Isomers (3:38)',opening:'The Meronic nucleus, geometric periphery and isomers',
+ shots:[...shortFlight.slice(0,2),particleStatement,...shortFlight.slice(2,-1),isomerStructure,isomerPrediction,short69]};
+presets.meronicIsomerShort={name:'Meronic Isomers · short chapter (0:51)',opening:'Same meronic mass, different geometry',
+ shots:[shortIntro,particleStatement,isomerStructure,isomerPrediction]};
+const presetOrder=['documentary','meronicGrowthIsomers','meronicGrowth','meronicIsomerShort','metalphaCI','meronicGrowthLong','original','foundations','hornCompalpha','mixed2d','rotating','builder','diagrams','cyclical','current','slit'];
 function presetShots(id){return presets[id].shots.map(s=>JSON.parse(JSON.stringify({...s,scene:s.scene||id,transition:s.transition||'cut'})));}
-const catalogue=[card('Opening title','The Universe as Immaterial Geometry'),...foundations,...presetShots('rotating'),...presetShots('builder'),mass('Meron 21','Cuboctahedral construction',21),mass('Meron 303','Meronic Cuboctahedral Network',303),...presetShots('diagrams'),tube,generator,slit];
+const catalogue=[card('Opening title','The Universe as Immaterial Geometry'),...foundations,...presetShots('rotating'),...presetShots('builder'),mass('Meron 21','Cuboctahedral construction',21),mass('Meron 303','Meronic Cuboctahedral Network',303),isomerStructure,isomerPrediction,...presetShots('diagrams'),tube,generator,slit];
 const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
 const lerp=(a,b,t)=>a+(b-a)*t;
 const duration=shots=>shots.reduce((sum,s)=>sum+s.seconds,0);

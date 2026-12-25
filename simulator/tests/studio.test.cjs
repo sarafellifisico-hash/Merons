@@ -226,3 +226,89 @@ for(const sh of short.slice(-2)){
 assert.equal(getFlight.builds,countBeforeJump+2);
 sampleAt(short[1],0);assert.equal(visibleCount(),1);assert.equal(getFlight.detail,18);
 console.log('PASS: 2:57 short film, 18 meridians, Alpha axes enabled, 3 paired-CI passes, fixed close camera on facing docking side until join, continuous transitions, 21/69 native jumps and 624 unique Compalphas.');
+
+// Isomer edition: all 30 previous shots are preserved byte-for-byte, with
+// three additions. The short chapter reuses the exact same voice segments.
+const iso=T.presetShots('meronicGrowthIsomers'),mini=T.presetShots('meronicIsomerShort');
+assert.equal(T.duration(iso),218);assert.equal(iso.length,33);
+assert.equal(T.duration(mini),51);assert.equal(mini.length,4);
+const isNew=s=>s.audio?.src==='audio/growth-isomers.mp3';
+assert.deepEqual(iso.filter(s=>!isNew(s)),short);
+assert.deepEqual(mini.filter(isNew),iso.filter(isNew));
+assert.deepEqual(iso.filter(isNew).map(s=>[s.audio.offset,s.audio.length]),[[0,12],[12,14],[26,15]]);
+for(const s of iso.filter(isNew)){
+ assert.ok(s.cue.start>=0&&s.cue.end<=s.seconds);
+ assert.ok(s.audio.length<=s.seconds);
+}
+const comparison=iso.filter(s=>s.isomerComparison);
+assert.equal(comparison.length,2);
+assert.deepEqual(comparison.map(s=>s.mass),[23,23]);
+assert.equal(comparison[0].yaw[1],comparison[1].yaw[0]);
+assert.equal(comparison[0].pitch[1],comparison[1].pitch[0]);
+assert.equal(comparison[0].zoom[1],comparison[1].zoom[0]);
+assert.ok(comparison.every(s=>s.axes));
+
+// Execute the actual native Compare catalogue, the same code as the
+// screenshot's interactive comparison. No illustrative replacement plans.
+const varietiesSource=src.slice(src.indexOf('// === STABLE MERONIC ISOMERS'),src.indexOf('const comparisonScene ='));
+const compareRootSource=src.slice(src.indexOf('function buildComparisonVariantRoot('),src.indexOf('function disposeComparisonRoots('));
+const variantNative=new Function('THREE','MeronicCore',base+'\nconst MAX_MERON_COUNT=303;let currentDistance=Math.sqrt(3);\n'+nativePlan+'\n'+varietiesSource+'\nreturn {getMeronicVarieties,simulateDisplayGrowthPlan,canonicalMeronicVarietyKey,basePositions};')(THREE,globalThis.MeronicCore);
+const v23=variantNative.getMeronicVarieties(23,4);
+assert.equal(v23.length,2);
+assert.deepEqual(v23.map(v=>v.letter),['A','B']);
+assert.deepEqual(v23.map(v=>v.source),['canonical','stable-opposite-shell']);
+assert.notEqual(v23[0].signature,v23[1].signature);
+assert.ok(v23.every(v=>v.plan.length===23&&v.states.length===23));
+assert.notEqual(JSON.stringify(v23[0].plan),JSON.stringify(v23[1].plan));
+for(const v of v23){
+ let distinct=new Set(v.states.map(s=>s.position.toArray().map(x=>Math.round(x*1e5)).join(':')));
+ assert.equal(distinct.size,23);
+}
+
+// Run native root creation and the new film rendering adapter with Three.js
+// transforms and a mock GPU. Shared geometry allocations are substituted;
+// native plan/positions, layers, camera, axes and scene roots are not.
+const filmCode=src.slice(src.indexOf('  let filmIsomerCache=null;'),src.indexOf('  window.MeronicCinema = {'));
+const comparisonFilm=new Function('THREE','native',`
+const currentDistance=Math.sqrt(3),basePositions=native.basePositions;
+const {getMeronicVarieties,simulateDisplayGrowthPlan}=native;
+const line=new THREE.BufferGeometry();
+line.setAttribute('position',new THREE.Float32BufferAttribute([0,0,0,1,1,1],3));
+const plain=new THREE.MeshBasicMaterial(),lineMat=new THREE.LineBasicMaterial();
+const resources={scale:currentDistance/110,faceGeometry:new THREE.BoxGeometry(),edgeGeometry:line,axisGeometry:line,
+ edgeMaterial:lineMat,axisMaterial:lineMat,sphereGeometry:new THREE.SphereGeometry(.1),sphereMaterial:plain,coneGeometry:new THREE.ConeGeometry(.1,.3),coneMaterial:plain,
+ alphaQuaternions:Array.from({length:12},()=>new THREE.Quaternion())};
+const getLightweightSharedResources=()=>resources,getLightweightFaceMaterial=()=>plain,getMeronicFoundationColor=i=>i===0?0xffffff:i<5?0x8a2be2:i<21?0x0000ff:0x00ff00;
+${compareRootSource}
+const calls=[],viewport=[];
+let scissors=false;
+const renderer={autoClear:true,domElement:{},getClearColor:c=>c.set(0),getClearAlpha:()=>1,
+ setClearColor:()=>{},setScissorTest:v=>{scissors=v;},setViewport:(...args)=>viewport.splice(0,4,...args),
+ setScissor:()=>{},clear:()=>{},render:(scene,camera)=>{calls.push({scene,camera:camera.clone(),viewport:viewport.slice(),scissors});}};
+${filmCode}
+const ctx={save(){},restore(){},fillRect(){},fillText(){},drawImage(){}};
+return {renderFilmIsomers:(s,w,h)=>renderFilmIsomers(s,ctx,w,h),prepareFilmIsomers,releaseFilmIsomers,calls,renderer,get scissors(){return scissors},viewport};
+`)(THREE,variantNative);
+let poc=comparisonFilm.prepareFilmIsomers(23);
+assert.equal(poc.roots.length,2);
+for(const [i,r] of poc.roots.entries()){
+ assert.equal(r.userData.faceGroup.children.length,23);
+ assert.ok(r.userData.axisGroup.visible&&r.userData.edgeGroup.visible);
+ assert.ok(r.userData.axisGroup.children.length>=2);
+ assert.equal(r.layers.mask,1<<(i+1));
+}
+comparisonFilm.renderFilmIsomers(T.sample([comparison[0]],7),1920,1080);
+const [left,right]=comparisonFilm.calls;
+assert.equal(left.camera.position.distanceTo(right.camera.position),0);
+assert.equal(left.camera.aspect,right.camera.aspect);
+assert.notEqual(left.camera.layers.mask,right.camera.layers.mask);
+assert.ok(left.scissors&&right.scissors);
+assert.ok(left.viewport[0]+left.viewport[2]<right.viewport[0]);
+assert.equal(comparisonFilm.scissors,false);
+assert.deepEqual(comparisonFilm.viewport,[0,0,1920,1080]);
+assert.equal(comparisonFilm.renderer.autoClear,true);
+assert.equal(comparisonFilm.prepareFilmIsomers(23),poc);
+comparisonFilm.releaseFilmIsomers();
+assert.equal(poc.splitScene.children.length,0);
+assert.notEqual(comparisonFilm.prepareFilmIsomers(23),poc);
+console.log('PASS: 3:38 extended and 0:51 mini, previous 2:57 edit unchanged, two actual native non-equivalent Meron 23 plans, native roots and Alpha axes, synchronized identical-scale cameras, clean split render state and exact cue timings.');

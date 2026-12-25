@@ -7548,12 +7548,95 @@ if(cinemaMode){
       direction:aroundY(front,-1.10*(1-turn))};
   }
 
+  // Native Compare geometry for the film, without entering the interactive
+  // comparison UI. Same growth plans, faces, edges, points, and Alpha axes.
+  let filmIsomerCache=null;
+  function prepareFilmIsomers(mass){
+    if(filmIsomerCache?.mass===mass)return filmIsomerCache;
+    releaseFilmIsomers();
+    const varieties=getMeronicVarieties(mass,2);
+    if(varieties.length!==2)throw new Error('Two distinct native Meronic isomers are required.');
+    const splitScene=new THREE.Scene();
+    const roots=varieties.map((variant,index)=>{
+      const root=buildComparisonVariantRoot(variant,index);
+      root.userData.faceGroup.visible=true;
+      root.userData.edgeGroup.visible=true;
+      root.userData.axisGroup.visible=true;
+      splitScene.add(root);return root;
+    });
+    const views=roots.map((root,index)=>{
+      const view=new THREE.PerspectiveCamera(52,1,.1,10000);
+      view.layers.set(index+1);return view;
+    });
+    filmIsomerCache={mass,roots,views,splitScene,radius:Math.max(...roots.map(r=>r.userData.radius))};
+    return filmIsomerCache;
+  }
+  function releaseFilmIsomers(){
+    if(!filmIsomerCache)return;
+    for(const root of filmIsomerCache.roots){
+      (root.userData.ownedGeometries||[]).forEach(g=>g.dispose());
+      if(root.parent)root.parent.remove(root);
+      root.clear();
+    }
+    filmIsomerCache=null;
+  }
+  function renderFilmIsomers(shot,ctx,w,h){
+    const model=prepareFilmIsomers(shot.mass);
+    const cellWidth=Math.floor(w/2),top=Math.round(h*.235),bottom=Math.round(h*.13);
+    const viewHeight=Math.max(1,h-top-bottom),inset=Math.round(w*.014);
+    const viewWidth=Math.max(1,cellWidth-inset*2);
+    const aspect=viewWidth/viewHeight;
+    const half=THREE.MathUtils.degToRad(52)*.5;
+    // The same camera distance and angles in both views make the equality
+    // in count and different compact geometry directly comparable.
+    const fit=model.radius/Math.sin(Math.min(half,Math.atan(Math.tan(half)*aspect)));
+    const radius=fit*1.08*shot.zoom;
+    const cp=Math.cos(shot.pitch),prevAutoClear=renderer.autoClear;
+    const previousClear=renderer.getClearColor(new THREE.Color()).clone(),previousAlpha=renderer.getClearAlpha();
+    renderer.autoClear=false;renderer.setScissorTest(false);
+    renderer.setViewport(0,0,w,h);renderer.setClearColor(0x020208,1);renderer.clear(true,true,true);
+    try{
+      renderer.setScissorTest(true);
+      model.views.forEach((view,index)=>{
+        const x=(index?cellWidth:0)+inset;
+        renderer.setViewport(x,bottom,viewWidth,viewHeight);
+        renderer.setScissor(x,bottom,viewWidth,viewHeight);
+        renderer.clear(true,true,true);
+        view.aspect=aspect;view.updateProjectionMatrix();
+        view.position.set(radius*cp*Math.sin(shot.yaw),radius*Math.sin(shot.pitch),radius*cp*Math.cos(shot.yaw));
+        view.lookAt(0,0,0);renderer.render(model.splitScene,view);
+      });
+      ctx.drawImage(renderer.domElement,0,0,w,h);
+    }finally{
+      renderer.setScissorTest(false);renderer.setViewport(0,0,w,h);
+      renderer.setClearColor(previousClear,previousAlpha);renderer.autoClear=prevAutoClear;
+    }
+    // Essential comparison labels are encoded into preview AND video.
+    // Use native variant titles; the common scale and red axes remain on.
+    const u=h/1080;
+    ctx.save();ctx.textAlign='center';ctx.textBaseline='top';
+    ctx.fillStyle='#4a546a';ctx.fillRect(cellWidth,Math.round(h*.165),Math.max(1,Math.round(u*1.5)),Math.round(h*.67));
+    model.roots.forEach((root,index)=>{
+      const x=(index+.5)*cellWidth;
+      const variant=root.userData.variant;
+      ctx.fillStyle='#eef4ff';ctx.font='600 '+Math.round(30*u)+'px system-ui';
+      ctx.fillText('Isomer '+variant.letter,x,h*.165,cellWidth*.9);
+      ctx.fillStyle='#9ab5cf';ctx.font=Math.round(21*u)+'px system-ui';
+      ctx.fillText(shot.mass+' Metalphas · '+variant.sourceLabel,x,h*.201,cellWidth*.92);
+    });
+    ctx.restore();
+  }
+
   window.MeronicCinema = {
     renderAt(shot,ctx){
       const w=ctx.canvas.width,h=ctx.canvas.height;
       if(renderer.domElement.width!==w||renderer.domElement.height!==h){
         renderer.setSize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix();
       }
+      if(shot.isomerComparison){
+        renderFilmIsomers(shot,ctx,w,h);return;
+      }
+      releaseFilmIsomers();
       let baseRadius,target,direction;
       if(shot.growthFlight&&shot.flight){
         if(metalphaAssembly.active)metalphaAssembly.leave();
