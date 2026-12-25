@@ -1,4 +1,4 @@
-# TUIDG Cinematic Studio 6
+# TUIDG Cinematic Studio 7
 
 Open `simulator/studio/` on GitHub Pages. The default editable documentary is **Compalpha (5:40)**: 32 ten-second narrated shots plus a 20-second visual Metalpha CI expansion. The previous 5:20 cut is still available. The English narration and timed text of the previously produced TUIDG Compalpha pilot are unchanged. The eight MP3 assets are voice-only excerpts from that existing recording, not new speech or a reusable voice model. The opening spells out TUIDG.
 
@@ -31,10 +31,18 @@ The completed MP4 has H.264/AAC tracks when narration is enabled and a fast-star
 
 Tests: `node --test tests/*.cjs` validates exact frame timestamps, full documentary cue offsets and silence, successful and cancelled encode orchestration with a mock encoder, both mux container headers, and prior geometry regressions. Actual H.264/AAC and VP8/Opus packet fixtures were also independently remuxed and decoded with FFmpeg during development.
 
-## Meronic Architecture — from Meron 1 to 21 (7:56)
+## Meronic Architecture — previous cut from Meron 1 to 21 (7:56)
 
-Open directly with `?project=meronicGrowth&v=6`. The documentary opens with the completed full-CI Metalpha, orbits, and zooms from the ExC domain into the MC region. It then repeats the native balanced docking sequence in five cumulative passes: IMC + MC; + IMoC; + MoC; + IExC; + ExC. Each addition starts with a steady orbit, pulls back as a Metalpha approaches its canonical location, then returns to a close framing targeting roughly 60% of the frame height for the MC envelope. Each pass resets through a fade. The final wide view shows Meron Heneicosalpha.
+Open the previous cut directly with `?project=meronicGrowthLong&v=7`. The documentary opens with the completed full-CI Metalpha, orbits, and zooms from the ExC domain into the MC region. It then repeats the native balanced docking sequence in five cumulative passes: IMC + MC; + IMoC; + MoC; + IExC; + ExC. Each addition starts with a steady orbit, pulls back as a Metalpha approaches its canonical location, then returns to a close framing targeting roughly 60% of the frame height for the MC envelope. Each pass resets through a fade. The final wide view shows Meron Heneicosalpha.
 
 The scene caches 21 fully detailed native Builder groups (12 meridians per CI) and makes their prefixes visible. Shared Alpha Points are rendered once at their coincident final locations. Circle sizes, color families, orientations and docking topology are unchanged. This is a guided explanatory construction, not a numerical simulation of spontaneous bond formation. Narration in English is a newly generated continuation of the project’s approved voice, synchronized to the opening, names in the first pass, the introduction of each CI family, and the conclusion. Subsequent passes identify each Meron on screen and leave more room to study the geometry. Only the four finished MP3 excerpts are public; the continuation state is private.
 
 Choose **Entire film**, **Offline render** and **MP4 preferred**, or choose a single shot to check local graphics performance before a full export. Full HD at 24 fps is a sensible starting point; WebGL hardware acceleration is necessary, and render speed depends on GPU/encoder performance. No new separate interactive simulator has been added.
+
+## Meronic Architecture — revised short film (2:57)
+
+Open `?project=meronicGrowth&v=7`. The 30-shot cut replaces the five repetitive 1–21 passes with three 1–9 passes, first IMC + MC, then IMoC + MoC, then IExC + ExC. The two final shots jump directly to the Builder's Merons 21 and 69. All native CI geometries use 18 meridians; native red Alpha Axis vectors are enabled. Each CI family's original size and color remain unchanged. The original 7:56 cut is still selectable separately.
+
+The native docking plan determines the direction of the receiving face. Before each addition, the camera ends its prior move on the receiving side, slightly oblique to avoid occluding the joining face. During the arrival, its direction, target and near framing stay fixed; only after the canonical docking is complete does the camera retreat. While retreating and returning to the close view, it aims at the next face. At the end of each 1–9 pass it holds the wide view. The 21/69 jumps display their completed structures, from nucleus to the outer CI domains. The film caches only the required 9-, 21-, or 69-Metalpha native tier, suppressing coincident duplicate Alpha Points at docking. These are guided editorial views of the model, not empirical formation dynamics.
+
+A single new 96-second continuation of the approved reference narrator supplies all 14 English speech cues, cut into three public MP3 segments at natural pauses with uniform pitch processing and level normalization. No reusable voice state or private source audio is published. The first-pass names, pair introductions and the two jump names are spoken; the later passes retain the names on screen. WebGL hardware acceleration is required. Test a selected shot at 24 fps or HD before exporting the entire film if the 69-Meron view is demanding.

@@ -196,8 +196,56 @@ for(let outer=1;outer<=5;outer++){
 }
 const finish=flight(21,5,'final',10,'Meron Heneicosalpha · Meron 21','Meronic nucleus + geometric periphery · the model’s analogue of the atomic electron cloud');
 growthNarration(finish,121,129,'From the nucleus to its surrounding geometric domains, the same rule can continue beyond Meron Heneicosalpha. These views illustrate the Meronic Model.');
-presets.meronicGrowth={name:'Documentary · Meronic Architecture (1–21)',opening:'The Meronic nucleus and its periphery',shots:flightShots};
-const presetOrder=['documentary','meronicGrowth','metalphaCI','original','foundations','hornCompalpha','mixed2d','rotating','builder','diagrams','cyclical','current','slit'];
+presets.meronicGrowthLong={name:'Meronic Architecture · previous cut (7:56)',opening:'The Meronic nucleus and its periphery',shots:flightShots};
+// Revised short cut. Two CI families are revealed per pass. The camera
+// approaches the next docking face before the arriving Metalpha is visible.
+function dockingFlightSample(p,kind,endWide=false){
+ p=Math.max(0,Math.min(1,p));
+ if(kind==='opening'||kind==='reset')return {pull:1-ease01((p-.16)/.78),dock:1,pan:1,turn:ease01(p),orbit:p};
+ if(kind==='jump')return {pull:ease01((p-.14)/.64),dock:1,pan:1,turn:ease01(p),orbit:p};
+ if(kind==='add'){
+  const pull=p<.43?0:p<.71?ease01((p-.43)/.28):endWide?1:1-ease01((p-.71)/.29);
+  return {pull,dock:ease01((p-.065)/.335),pan:ease01((p-.43)/.56),turn:ease01((p-.43)/.56),orbit:p};
+ }
+ return {pull:0,dock:1,pan:1,turn:1,orbit:p};
+}
+const shortRows=[{"start":0.35,"end":9.55,"text":"T. U. I. D. G. The theory of the universe of immaterial and dimensionless geometry. The universe as immaterial geometry."},{"start":10.3,"end":19.5,"text":"Meron Metalpha, the Meronic Model's hydrogen analogue. White intrameronic circles and blue meronic circles define its nucleus. Red arrows indicate the Alpha axes."},{"start":20.3,"end":25.6,"text":"Meron Etalpha, the model's analogue of deuterium. Two Metalphas share an Alpha Triad."},{"start":26.25,"end":30.65,"text":"Three Metalphas form Meron Propalpha. Observe the joining face."},{"start":31.25,"end":35.65,"text":"With four Metalphas, we have Meron Butalpha."},{"start":36.25,"end":40.65,"text":"Five Metalphas form the Meron Pentalpha."},{"start":41.25,"end":45.65,"text":"This is Meron Hexalpha, with six Metalphas."},{"start":46.25,"end":50.65,"text":"Seven Metalphas form Meron Heptalpha."},{"start":51.25,"end":55.65,"text":"Eight Metalphas form Meron Octalpha."},{"start":56.25,"end":60.65,"text":"And nine Metalphas form Meron Nonalpha."},{"start":61.3,"end":67.7,"text":"Green intramolecular circles and yellow molecular circles now extend the geometric domain."},{"start":68.3,"end":74.7,"text":"Orange intraexomolecular and red exomolecular circles extend the domain even further."},{"start":75.35,"end":84.55,"text":"Now we jump directly to Meron Heneicosalpha: twenty-one Metalphas, with one hundred and ninety-two distinct Compalphas."},{"start":85.3,"end":95.65,"text":"Meron Nonahexacontalpha, with sixty-nine Metalphas. The same geometric rule produces the meronic nucleus and its surrounding domains."}];
+const shortFlight=[];
+function shortShot(n,outer,kind,seconds,title,caption,extra={}){
+ const shot=make('builder',title,caption,{seconds,mass:n,growthFlight:true,frontDock:true,
+  outerLayer:outer,flightKind:kind,meridians:18,axes:true,endWide:kind==='add'&&n===9,
+  transition:kind==='reset'||kind==='jump'?'fade':'cut',...camera([0,0],[0,0],[1,1]),...extra});
+ shortFlight.push(shot);return shot;
+}
+function shortNarration(shot,index){
+ const row=shortRows[index],part=row.start<31?0:row.start<61?1:2,base=[0,31,61][part];
+ const lead=Math.min(.15,row.start-base);
+ shot.audio={src:'audio/growth-short-0'+part+'.mp3',offset:row.start-base-lead,length:row.end-row.start+lead+.14};
+ shot.cue={start:lead,end:row.end-row.start+lead,text:row.text};
+}
+const shortIntro=shortShot(1,5,'opening',10,'TUIDG · Meronic Architecture','Theory of the Universe of Immaterial and Dimensionless Geometry');
+shortNarration(shortIntro,0);
+const passLabels=[
+ [1,'IMC + MC · meronic nucleus'],
+ [3,'+ IMoC and MoC · molecular CI domains'],
+ [5,'+ IExC and ExC · exomolecular CI domains']
+];
+for(let pass=0;pass<3;pass++){
+ const [outer,label]=passLabels[pass];
+ const first=shortShot(1,outer,pass===0?'hold':'reset',pass===0?10:7,'Meron Metalpha · 1 Metalpha','Pass '+(pass+1)+'/3 · '+label);
+ shortNarration(first,pass===0?1:pass===1?10:11);
+ for(let n=2;n<=9;n++){
+  const shot=shortShot(n,outer,'add',n===2&&pass===0?6:5,'Meron '+growthNames[n-1]+' · '+n+' Metalphas',
+   'Pass '+(pass+1)+'/3 · '+growthFamilies.slice(0,outer+1).join(' + ')+' · '+(9*n+3)+' Compalphas');
+  if(pass===0)shortNarration(shot,n);
+ }
+}
+const short21=shortShot(21,5,'jump',10,'Meron Heneicosalpha · Meron 21','21 Metalphas · 192 distinct Compalphas · all six CI families');
+shortNarration(short21,12);
+const short69=shortShot(69,5,'jump',12,'Meron Nonahexacontalpha · Meron 69','69 Metalphas · 624 distinct Compalphas · nucleus and geometric periphery');
+shortNarration(short69,13);
+presets.meronicGrowth={name:'Documentary · Meronic Architecture (1–9, 21, 69)',opening:'The Meronic nucleus and its periphery',shots:shortFlight};
+const presetOrder=['documentary','meronicGrowth','metalphaCI','meronicGrowthLong','original','foundations','hornCompalpha','mixed2d','rotating','builder','diagrams','cyclical','current','slit'];
 function presetShots(id){return presets[id].shots.map(s=>JSON.parse(JSON.stringify({...s,scene:s.scene||id,transition:s.transition||'cut'})));}
 const catalogue=[card('Opening title','The Universe as Immaterial Geometry'),...foundations,...presetShots('rotating'),...presetShots('builder'),mass('Meron 21','Cuboctahedral construction',21),mass('Meron 303','Meronic Cuboctahedral Network',303),...presetShots('diagrams'),tube,generator,slit];
 const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
@@ -209,7 +257,7 @@ function sample(shots,t,adjust={zoom:1,angle:0}){
  const shot=shots[index],local=t-offset,p=clamp(local/shot.seconds,0,1),ease=p*p*(3-2*p);
  const result={...shot,index,local,time:t,phase:clamp(p/.55,0,1)};
  for(const key of ['yaw','pitch','zoom','distance'])if(Array.isArray(shot[key]))result[key]=lerp(...shot[key],shot.growthFlight&&key==='yaw'?p:ease);
- if(shot.growthFlight)result.flight=growthFlightSample(p,shot.flightKind);
+ if(shot.growthFlight)result.flight=shot.frontDock?dockingFlightSample(p,shot.flightKind,shot.endWide):growthFlightSample(p,shot.flightKind);
  if(shot.ciExpansion){
   result.reveal=ciExpansionSample(p);
   result.caption=result.reveal.activeLayer===1?'CiM · CM — intrameronic and meronic circles':expansionNames[result.reveal.activeLayer];
@@ -219,6 +267,6 @@ function sample(shots,t,adjust={zoom:1,angle:0}){
  if(result.zoom!==undefined)result.zoom*=adjust.zoom||1;
  return result;
 }
-const api={presets,presetOrder,presetShots,sceneNames,sceneFiles,catalogue,duration,sample,ciExpansionSample,growthFlightSample,growthNames,growthFamilies};
+const api={presets,presetOrder,presetShots,sceneNames,sceneFiles,catalogue,duration,sample,ciExpansionSample,growthFlightSample,dockingFlightSample,growthNames,growthFamilies};
 if(typeof module!=='undefined')module.exports=api;else root.StudioTimeline=api;
 })(typeof window!=='undefined'?window:globalThis);

@@ -3829,7 +3829,7 @@ function buildUniverse() {
   riAnimatedCircles = [];
 
   for(let i=0; i<currentMeronCount; i++){
-    const mg = (i===0 || (cinemaFlightMode && i<21) || (!cinemaGrowthMode && !buildInteractionActive && i < 69)) ? buildMeronGroup(i) : buildLightweightMeronGroup(i);
+    const mg = (i===0 || (cinemaFlightMode && i<69) || (!cinemaGrowthMode && !buildInteractionActive && i < 69)) ? buildMeronGroup(i) : buildLightweightMeronGroup(i);
     universeGroup.add(mg);
     meronGroups.push(mg);
   }
@@ -7416,15 +7416,15 @@ if(cinemaMode){
   // its exact canonical docking positions and orientations.
   let flightCache=null;
   const geometricLerp=(a,b,t)=>a*Math.pow(b/a,t);
-  function prepareFlight(){
+  function prepareFlight(count=21,meridians=12,axes=false){
     cinemaGrowthMode=true;cinemaFlightMode=true;
-    currentMeronCount=21;currentInterMeronDist=0;
-    // Native 12-meridian detail prevents redundant outer-circle draw calls
-    // from becoming prohibitively expensive in the 21-Metalpha sequence.
-    currentMeridians=12;riRunning=false;triadSeparationAmount=0;
+    currentMeronCount=count;currentInterMeronDist=0;
+    // The revised cut builds only the needed tier (9, 21, or 69); every
+    // visible CI uses the requested native 18-meridian geometry.
+    currentMeridians=meridians;riRunning=false;triadSeparationAmount=0;
     metalphaTriadVisible=[true,true,true,true];atStructuresVisible=true;
     document.querySelectorAll('.layer-toggle').forEach(cb=>cb.checked=true);
-    document.getElementById('showVectors').checked=false;
+    document.getElementById('showVectors').checked=axes;
     document.getElementById('showLabels').checked=false;
     document.getElementById('showEdges').checked=true;
     document.getElementById('showFaces').checked=true;
@@ -7444,12 +7444,14 @@ if(cinemaMode){
       const sphere=box.getBoundingSphere(new THREE.Sphere());
       bounds.push({center:sphere.center.clone(),radius:sphere.radius});
     });
-    flightCache={poses,duplicates,bounds,layer:-1};
+    flightCache={poses,duplicates,bounds,layer:-1,count,meridians,axes};
   }
   function sampleFlight(shot){
-    if(!cinemaFlightMode||!flightCache)prepareFlight();
+    const n=THREE.MathUtils.clamp(Math.round(shot.mass),1,shot.frontDock?69:21);
+    const count=shot.frontDock?(n<=9?9:n<=21?21:69):21;
+    const detail=shot.frontDock?18:12,axes=!!shot.frontDock&&shot.axes===true;
+    if(!cinemaFlightMode||!flightCache||flightCache.count!==count||flightCache.meridians!==detail||flightCache.axes!==axes)prepareFlight(count,detail,axes);
     universeGroup.visible=true;
-    const n=THREE.MathUtils.clamp(Math.round(shot.mass),1,21);
     const {pull,dock,pan}=shot.flight;
     const outer=shot.outerLayer;
     if(flightCache.layer!==outer){
@@ -7466,12 +7468,13 @@ if(cinemaMode){
       // At the end it is exactly in the native Builder's canonical pose.
       if(incoming&&dock<1){
         const direction=poses[i].clone().sub(poses[meronParent[i]]).normalize();
-        g.position.addScaledVector(direction,currentDistance*1.25*(1-dock));
+        g.position.addScaledVector(direction,currentDistance*(shot.frontDock?.85:1.25)*(1-dock));
       }
       // Shared Alpha Triads coincide at docking: draw each Alpha Point's
       // native CI geometry only once, avoiding doubled brightness.
       g.userData.localComps.forEach((c,j)=>c.visible=!duplicates[i][j]||(incoming&&dock<1));
     }
+    if(shot.frontDock)return frontDockCamera(shot,n);
     const a=bounds[shot.flightKind==='add'?n-2:n-1],b=bounds[n-1];
     const center=a.center.clone().lerp(b.center,pan);
     const half=THREE.MathUtils.degToRad(camera.fov)*.5;
@@ -7487,16 +7490,74 @@ if(cinemaMode){
     return {target:center,radius};
   }
 
+
+  // The camera sees the actual receiving face, derived from the same native
+  // canonical docking positions as the arriving Metalpha. It is deliberately
+  // a little oblique so the joining triangle is not hidden directly behind it.
+  function frontFor(child){
+    const {poses}=flightCache;
+    if(child<1||child>=poses.length)return new THREE.Vector3(1,.4,1).normalize();
+    const out=poses[child].clone().sub(poses[meronParent[child]]).normalize();
+    const tangent=new THREE.Vector3(0,1,0).cross(out);
+    if(tangent.lengthSq()<1e-8)tangent.set(1,0,0).cross(out);
+    tangent.normalize();
+    return out.clone().addScaledVector(tangent,.39).normalize();
+  }
+  function turnDirection(a,b,t){
+    const q=new THREE.Quaternion().setFromUnitVectors(a,b);
+    return a.clone().applyQuaternion(new THREE.Quaternion().slerp(q,t)).normalize();
+  }
+  function aroundY(v,angle){return v.clone().applyAxisAngle(new THREE.Vector3(0,1,0),angle).normalize();}
+  function frontDockCamera(shot,n){
+    const {poses,bounds}=flightCache, {pull,pan,turn,orbit}=shot.flight;
+    const b=bounds[n-1],kind=shot.flightKind;
+    const half=THREE.MathUtils.degToRad(camera.fov)*.5,tangent=Math.tan(half)*Math.min(1,camera.aspect);
+    const fit=(r,coverage)=>r/Math.sin(Math.atan(tangent*coverage));
+    function focus(m,child){
+      const bound=bounds[m-1],center=bound.center.clone();
+      if(child>0&&child<poses.length){
+        const face=poses[child].clone().add(poses[meronParent[child]]).multiplyScalar(.5);
+        center.lerp(face,.20);
+      }
+      return {center,radius:fit(bound.radius+center.distanceTo(bound.center)+2*LAYER_DEFS[1].r,.60)};
+    }
+    if(kind==='add'){
+      const before=focus(n-1,n-1);
+      const after=focus(n,shot.endWide?-1:n);
+      const front=frontFor(n-1);
+      const next=shot.endWide?aroundY(front,.72):frontFor(n);
+      const center=before.center.clone().lerp(after.center,pan);
+      const close=geometricLerp(before.radius,after.radius,pan);
+      const margin=Math.max(before.center.distanceTo(b.center),after.center.distanceTo(b.center));
+      const overview=Math.max(after.radius*1.32,fit(b.radius+margin+2*LAYER_DEFS[shot.outerLayer].r,.90));
+      // While dock < 1, pull, pan and turn are all exactly zero. The existing
+      // nucleus stays close, stationary, and face-on. Only AFTER docking may
+      // the camera retreat and turn toward the next selected face.
+      return {target:center,radius:geometricLerp(close,overview,pull),
+        direction:turnDirection(front,next,turn)};
+    }
+    if(kind==='jump'){
+      const front=new THREE.Vector3(1,.52,1.08).normalize(),f=focus(n,-1);
+      const overview=Math.max(f.radius*1.32,fit(b.radius+2*LAYER_DEFS[shot.outerLayer].r,.90));
+      return {target:f.center,radius:geometricLerp(f.radius,overview,pull),direction:aroundY(front,orbit*1.24)};
+    }
+    const f=focus(1,1),front=frontFor(1);
+    if(kind==='hold')return {target:f.center,radius:f.radius,direction:aroundY(front,.23*Math.sin(Math.PI*orbit))};
+    const overview=Math.max(f.radius*1.32,fit(b.radius+f.center.distanceTo(b.center)+2*LAYER_DEFS[shot.outerLayer].r,.90));
+    return {target:f.center,radius:geometricLerp(f.radius,overview,pull),
+      direction:aroundY(front,-1.10*(1-turn))};
+  }
+
   window.MeronicCinema = {
     renderAt(shot,ctx){
       const w=ctx.canvas.width,h=ctx.canvas.height;
       if(renderer.domElement.width!==w||renderer.domElement.height!==h){
         renderer.setSize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix();
       }
-      let baseRadius,target;
+      let baseRadius,target,direction;
       if(shot.growthFlight&&shot.flight){
         if(metalphaAssembly.active)metalphaAssembly.leave();
-        const pose=sampleFlight(shot);target=pose.target;baseRadius=pose.radius;
+        const pose=sampleFlight(shot);target=pose.target;baseRadius=pose.radius;direction=pose.direction;
       }else if(shot.mass){
         if(metalphaAssembly.active)metalphaAssembly.leave();
         const wasFlight=cinemaFlightMode;cinemaFlightMode=false;
@@ -7523,9 +7584,14 @@ if(cinemaMode){
         }
         baseRadius=metalphaAssembly.cinemaSample(shot);target=new THREE.Vector3();
       }
-      const radius=baseRadius*shot.zoom,cp=Math.cos(shot.pitch);
+      const radius=baseRadius*shot.zoom;
+      // For front docking, the editable camera controls are offsets around
+      // the native face direction; older shots keep their original angles.
+      const yaw=direction?Math.atan2(direction.x,direction.z)+shot.yaw:shot.yaw;
+      const pitch=direction?THREE.MathUtils.clamp(Math.asin(direction.y)+shot.pitch,-1.52,1.52):shot.pitch;
+      const cp=Math.cos(pitch);
       controls.target.copy(target);
-      camera.position.set(radius*cp*Math.sin(shot.yaw),radius*Math.sin(shot.pitch),radius*cp*Math.cos(shot.yaw)).add(target);
+      camera.position.set(radius*cp*Math.sin(yaw),radius*Math.sin(pitch),radius*cp*Math.cos(yaw)).add(target);
       camera.lookAt(controls.target);
       syncEnergyCILines();
       // Fade the native ribbon shaders, never scale the geometry. syncEnergyCI-
