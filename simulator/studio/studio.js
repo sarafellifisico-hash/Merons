@@ -62,7 +62,7 @@ function inspector(){
  $('transition').value=s.transition||'cut';$('transcript').value=s.cue?.text||'';
  $('camera-fields').hidden=!shotHasCamera(s);$('zoom').value=s.zoomAdjust||1;$('angle').value=s.angleAdjust||0;updateDirection();
  drawParameters(s);drawKeyframes(s);window.CSEditor?.inspector(s);
- $('audio-info').textContent=s.audio?(s.audio.src.startsWith('audio/')?'TUIDG standard narrator · English · '+s.audio.length.toFixed(1)+'s':'Attached recording · '+s.audio.length.toFixed(1)+'s'):'No narration attached';
+ const clips=E.audioClips(s);$('audio-info').textContent=clips.length?clips.length+' trecho(s) de narração · '+clips.reduce((sum,a)=>sum+a.length,0).toFixed(1)+' s':'Nenhuma narração nesta cena';
  buttons();
 }
 function nativeField(holder,label,value,config,apply){
@@ -181,12 +181,12 @@ function paint(s,adapter,out=ctx,offlineEnd=null){
 async function preview(){
  const token=++viewVersion,s=shotSample();
  try{
-  if(s.scene!=='card'&&s.scene!=='foundations'&&!engines.get(s.scene)?.adapter)showNotice('Loading original '+sceneNames[s.scene]+' renderer…');
+  if(s.scene!=='card'&&s.scene!=='foundations'&&!engines.get(s.scene)?.adapter)showNotice('Carregando o renderizador original: '+sceneNames[s.scene]+'…');
   const adapter=await engineFor(s.scene);
   if(token!==viewVersion||busy())return;
   paint(s,adapter);clearNotice();updateClock();
-  status('Preview · '+sceneNames[s.scene]+(s.audio?' · narration attached':''));
- }catch(e){if(token===viewVersion){showNotice(e.message);status('No replacement geometry is drawn. Choose a supported scene or enable WebGL.');}}
+  status('Prévia · '+sceneNames[s.scene]+(E.audioClips(s).length?' · com narração':''));
+ }catch(e){if(token===viewVersion){showNotice(e.message);status('Geometria original indisponível. Verifique a aceleração gráfica (WebGL).');}}
 }
 function drawCurrent(){
  const s=shotSample(),adapter=s.scene==='foundations'?G:engines.get(s.scene)?.adapter;

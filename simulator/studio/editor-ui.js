@@ -24,7 +24,8 @@ function saveLabel(){const dirty=snapshot()!==savedSnapshot;$('save-state').text
 function restore(s){const q=JSON.parse(s);initializing=true;shots=q.shots;$('project-name').value=q.name;selected=Math.min(selected,shots.length-1);position=clamp(position,startOf(selected),startOf(selected)+current().seconds-.001);lastSnapshot=s;drawList();inspector();preview();initializing=false;saveLabel();}
 $('undo').onclick=()=>{if(history.length&&!busy()){future.push(snapshot());restore(history.pop());}};
 $('redo').onclick=()=>{if(future.length&&!busy()){history.push(snapshot());restore(future.pop());}};
-function loaded(title,id=null,saved=true){initializing=true;projectId=id;projectName=title;$('project-name').value=title;history=[];future=[];lastSnapshot=snapshot();savedSnapshot=saved?lastSnapshot:'';initializing=false;saveLabel();}
+const placeholder=el('option','','Escolher documentário pronto…');placeholder.value='';placeholder.disabled=true;sequence.prepend(placeholder);
+function loaded(title,id=null,saved=true){initializing=true;projectId=id;projectName=title;sequence.value='';$('project-name').value=title;history=[];future=[];lastSnapshot=snapshot();savedSnapshot=saved?lastSnapshot:'';initializing=false;saveLabel();}
 function jump(i,at=0,panel){
  if(busy())return;selected=i;position=startOf(i)+clamp(at,0,Math.max(0,shots[i].seconds-.001));if(panel)selectTab(panel);drawList();inspector();preview();
 }
@@ -96,7 +97,7 @@ function eventsPanel(s){
  function drawValue(){valHolder.replaceChildren();field(valHolder,defs[kind].label,value,defs[kind],v=>value=v);if(durationHolder)durationHolder.hidden=!defs[kind].animate;}
  choices(g,'Mudar',kind,opts,v=>{kind=v;value=E.initial(s,kind,defs[kind]);span=0;if(durationHolder)durationHolder.querySelector('input').value=0;drawValue();});
  number(g,'No instante (s)',time,0,Math.max(0,s.seconds-.01),.1,v=>time=v);durationHolder=number(g,'Transição (s)',span,0,s.seconds,.1,v=>span=v);g.append(valHolder);drawValue();
- c.append(g,note('Ex.: câmera próxima aos 3 s, adicionar um Metalpha aos 4 s, mostrar dois novos CI aos 7 s.'),btn('＋ Inserir evento',()=>{s.events??=[];s.events.push({kind,at:round(time),value,duration:defs[kind].animate?round(Math.min(span,s.seconds-time)):0});updateShot();},'primary'));h.append(c);
+ c.append(g,note(s.scene==='builder'?'Ex.: câmera próxima aos 3 s, adicionar um Metalpha aos 4 s, mostrar dois novos CI aos 7 s.':'Escolha a propriedade, o instante da mudança e a duração da transição.'),btn('＋ Inserir evento',()=>{s.events??=[];s.events.push({kind,at:round(time),value,duration:defs[kind].animate?round(Math.min(span,s.seconds-time)):0});updateShot();},'primary'));h.append(c);
  (s.events||[]).slice().sort((a,b)=>a.at-b.at).forEach(e=>{
   const d=defs[e.kind];if(!d)return;const box=card(d.label+' · '+e.at.toFixed(2)+' s'),row=grid();box.querySelector('h3').append(btn('×',()=>removeRow(s.events,s.events.indexOf(e))));
   box.append(btn('Ir para o evento',()=>jump(selected,e.at,'events')));
@@ -204,7 +205,7 @@ function applyProject(p,id){const valid=validateProject(p);initializing=true;sho
 $('local-save').onclick=()=>saveLocal();$('local-save-as').onclick=()=>{const n=prompt('Nome da nova cópia',name());if(n?.trim()){$('project-name').value=n.trim();changed();saveLocal(true);}};
 $('local-open').onclick=async()=>{const h=$('local-projects');if(!h.hidden){h.hidden=true;return;}h.hidden=false;h.replaceChildren(el('h2','','Projetos neste navegador'));try{const rows=await dbOp('readonly',s=>s.getAll());rows.sort((a,b)=>b.updated-a.updated);if(!rows.length)h.append(note('Nenhum projeto salvo ainda.'));for(const r of rows){const row=el('div','saved-row');row.append(btn(r.name,()=>{if(confirmOpen()){applyProject(r.project,r.id);h.hidden=true;}}),btn('Excluir',async()=>{if(confirm('Excluir esta cópia local?')){await dbOp('readwrite',s=>s.delete(r.id));h.hidden=true;$('local-open').click();}}));h.append(row);}h.append(btn('Fechar',()=>h.hidden=true));}catch(e){h.append(note(e.message));}};
 $('new-project').onclick=()=>{if(!confirmOpen())return;initializing=true;shots=[E.sceneTemplate('card')];selected=0;position=0;loaded('Novo documentário',null,false);drawList();inspector();preview();};
-const originalChoose=sequence.onchange;sequence.onchange=()=>{if(confirmOpen()){stopSample();initializing=true;originalChoose();}else{status('Alterações preservadas.');}};
+const originalChoose=sequence.onchange;sequence.onchange=()=>{if(confirmOpen()){stopSample();initializing=true;originalChoose();}else{sequence.value='';status('Alterações preservadas.');}};
 $('project-name').onchange=changed;
 $('save-project').onclick=()=>{changed();downloadFile(name().replace(/[^\p{L}\p{N}._-]+/gu,'-')+'.json',JSON.stringify(payload(),null,2),'application/json');};
 const originalImport=$('load-project').onclick;$('load-project').onclick=()=>{if(confirmOpen())originalImport();};
