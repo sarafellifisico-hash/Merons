@@ -1,6 +1,7 @@
 /* Text-to-speech runs in a dedicated worker; only model assets are downloaded.
    Piper phonemizer and ONNX Runtime Web are version-pinned. No text is sent to a server. */
 'use strict';
+importScripts('tts-effects.js?v=11');
 const ONNX='https://cdnjs.cloudflare.com/ajax/libs/onnxruntime-web/1.18.0/';
 const PHON='https://cdn.jsdelivr.net/npm/@diffusionstudio/piper-wasm@1.0.0/build/piper_phonemize';
 const MODELS='https://huggingface.co/diffusionstudio/piper-voices/resolve/main/';
@@ -92,7 +93,7 @@ function wav(segments,rate){
   let at=44;for(const segment of segments){for(const x of segment){const p=Math.max(-1,Math.min(1,Number.isFinite(x)?x:0));v.setInt16(at,Math.round(p*(p<0?32768:32767)),true);at+=2;}at+=gap*2;}
   return {wav:b,duration:n/rate};
 }
-self.onmessage=async({data:{id,text,voice}})=>{
+self.onmessage=async({data:{id,text,voice,style='alien',intensity=100}})=>{
   try{
     if(!Object.hasOwn(VOICES,voice)||typeof text!=='string'||!text.trim()||text.length>1800)throw Error('Texto ou voz inválidos.');
     await init(id);const e=await model(voice,id),segments=[],chunks=splitText(text);
@@ -100,6 +101,9 @@ self.onmessage=async({data:{id,text,voice}})=>{
       progress(id,'Sintetizando trecho '+(i+1)+' / '+chunks.length+'…');
       for(const ids of await phonemes(chunks[i],e.config.espeak.voice))segments.push(await infer(e,ids));
     }
-    const a=wav(segments,e.config.audio.sample_rate);postMessage({id,kind:'done',...a},[a.wav]);
+    if(!['alien','natural'].includes(style)||!Number.isFinite(intensity)||intensity<0||intensity>150)throw Error('Estilo de voz inválido.');
+    if(style==='alien')progress(id,'Aplicando timbre Alien TUIDG…');
+    const rate=e.config.audio.sample_rate,processed=CSAlienVoice.process(segments,rate,style,intensity);
+    const a=wav(processed,rate);postMessage({id,kind:'done',...a},[a.wav]);
   }catch(error){postMessage({id,kind:'error',text:error?.message||String(error)});}
 };

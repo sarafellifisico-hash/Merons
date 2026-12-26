@@ -3,8 +3,8 @@
 'use strict';
 (()=>{
 const layers=['IMC','MC','IMoC','MoC','IExC','ExC'],colors=['#fff','#438cff','#45df71','#ffe159','#ff9d46','#ff5050'];
-let ttsJob=null,ttsVoice='en_US-ryan-medium';
-try{const v=localStorage.getItem('tuidg-tts-voice');if(CSNarration.voices.some(x=>x[0]===v))ttsVoice=v;}catch{}
+let ttsJob=null,ttsVoice='en_US-ryan-medium',ttsStyle='alien',ttsIntensity=100;
+try{const v=localStorage.getItem('tuidg-tts-voice');if(CSNarration.voices.some(x=>x[0]===v))ttsVoice=v;const style=localStorage.getItem('tuidg-tts-style');if(['alien','natural'].includes(style))ttsStyle=style;const n=localStorage.getItem('tuidg-tts-intensity');if(n!==null&&Number.isFinite(+n))ttsIntensity=Math.max(0,Math.min(150,+n));}catch{}
 let tab='scene',library='scenes',zoomTimeline=0,history=[],future=[],lastSnapshot='',savedSnapshot='',projectId=null,projectName='',voiceSource=null,voiceVersion=0,initializing=true;
 const el=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n;};
 const btn=(name,fn,cls)=>{const b=el('button',cls,name);b.type='button';b.onclick=fn;return b;};
@@ -122,7 +122,7 @@ function ttsMessage(s){
  const n=CSNarration.subtitles(E.textClips(s)).length;
  if(!n)return 'Escreva primeiro uma legenda na aba Texto.';
  if(s.voiceNeedsUpdate&&E.audioClips(s).length)return '⚠ Legendas alteradas. Gere a voz novamente para atualizar a fala.';
- if(E.audioClips(s).some(a=>a.ttsVoice))return 'Voz sintetizada na trilha de áudio. Use Ouvir para conferir.';
+ if(E.audioClips(s).some(a=>a.ttsVoice))return 'Voz sintetizada na trilha de áudio · '+(E.audioClips(s).some(a=>a.ttsStyle==='alien')?'Alien TUIDG':'Natural')+'. Use Ouvir para conferir.';
  return 'Gere um áudio novo a partir das legendas da cena.';
 }
 function refreshTtsState(s){for(const n of document.querySelectorAll('.tts-state-note')){n.textContent=ttsMessage(s);n.classList.toggle('tts-warning',!!s.voiceNeedsUpdate&&E.audioClips(s).length>0);}}
@@ -130,10 +130,15 @@ function ttsPanel(s){
  const c=card('Texto → voz'),g=grid(),box=el('div'),label=el('label','','Voz de síntese'),select=el('select');
  select.dataset.ttsVoice='1';for(const [id,title] of CSNarration.voices){const o=el('option','',title);o.value=id;select.append(o);}select.value=ttsVoice;
  select.onchange=()=>{ttsVoice=select.value;for(const item of document.querySelectorAll('[data-tts-voice]'))item.value=ttsVoice;try{localStorage.setItem('tuidg-tts-voice',ttsVoice);}catch{}};
- label.append(select);box.append(label);g.append(box);c.append(g);
+ label.append(select);box.append(label);g.append(box);
+ const styleBox=el('div'),styleLabel=el('label','','Estilo da voz'),style=el('select');style.dataset.ttsStyle='1';
+ for(const [id,title] of [['alien','Alien TUIDG · grave e metálica'],['natural','Natural · sem efeito']]){const o=el('option','',title);o.value=id;style.append(o);}style.value=ttsStyle;styleLabel.append(style);styleBox.append(styleLabel);g.append(styleBox);c.append(g);
+ const levelBox=el('div');levelBox.dataset.ttsIntensityBox='1';levelBox.hidden=ttsStyle!=='alien';const levelLabel=el('label','','Intensidade do efeito'),level=el('input');level.type='range';level.min=0;level.max=150;level.step=5;level.value=ttsIntensity;level.dataset.ttsIntensity='1';const readout=el('output','',ttsIntensity+'%');readout.dataset.ttsIntensityReadout='1';levelLabel.append(readout,level);levelBox.append(levelLabel);c.append(levelBox);
+ style.onchange=()=>{ttsStyle=style.value;for(const item of document.querySelectorAll('[data-tts-style]'))item.value=ttsStyle;for(const item of document.querySelectorAll('[data-tts-intensity-box]'))item.hidden=ttsStyle!=='alien';try{localStorage.setItem('tuidg-tts-style',ttsStyle);}catch{}};
+ level.oninput=()=>{ttsIntensity=+level.value;for(const item of document.querySelectorAll('[data-tts-intensity]'))item.value=ttsIntensity;for(const item of document.querySelectorAll('[data-tts-intensity-readout]'))item.textContent=ttsIntensity+'%';try{localStorage.setItem('tuidg-tts-intensity',String(ttsIntensity));}catch{}};
  const message=note(ttsMessage(s));message.classList.add('tts-state-note');message.classList.toggle('tts-warning',!!s.voiceNeedsUpdate&&E.audioClips(s).length>0);c.append(message);
  c.append(btn('Gerar / atualizar voz desta cena',()=>generateNarration(false),'primary'),btn('Gerar voz de todas as cenas com legendas',()=>generateNarration(true)));
- c.append(note('A síntese ocorre no computador. O primeiro uso baixa o modelo. A voz antiga é preservada até concluir. Títulos não são falados.'));
+ c.append(note('Alien TUIDG é um efeito de voz baseado no timbre original, ajustável em intensidade. A síntese ocorre no computador. A voz antiga é preservada até concluir; títulos não são falados.'));
  return c;
 }
 function ttsProgress(text,done,total){
@@ -149,7 +154,7 @@ async function generateNarration(all){
  const existing=targets.filter(x=>E.audioClips(x.s).length).length;
  if(existing&&!confirm('Substituir a narração atual em '+existing+' cena(s)? As legendas serão sincronizadas com a nova voz; cenas poderão ser alongadas. É possível desfazer.'))return;
  if(all&&!existing&&!confirm('Gerar áudio para '+targets.length+' cenas com legendas?'))return;
- changed();stopSample();const voice=ttsVoice,job=ttsJob={cancelled:false};preparing=true;viewVersion++;buttons();$('cancel-tts').disabled=false;
+ changed();stopSample();const voice=ttsVoice,style=ttsStyle,intensity=ttsIntensity,job=ttsJob={cancelled:false};preparing=true;viewVersion++;buttons();$('cancel-tts').disabled=false;
  const total=targets.reduce((n,x)=>n+CSNarration.subtitles(x.clips).length,0),updates=new Map();let done=0,size=0;
  ttsProgress('Preparando síntese de voz…',done,total);
  try{
@@ -159,7 +164,7 @@ async function generateNarration(all){
     if(job.cancelled)throw Error('Geração cancelada.');
     const title='Cena '+(i+1)+' de '+shots.length+' · ';
     ttsProgress(title+'Gerando fala…',done,total);
-    const a=await CSNarration.synthesize(c.text,voice,msg=>{if(!job.cancelled)ttsProgress(title+msg,done,total);});
+    const a=await CSNarration.synthesize(c.text,voice,msg=>{if(!job.cancelled)ttsProgress(title+msg,done,total);},style,intensity);
     if(job.cancelled)throw Error('Geração cancelada.');
     size+=a.src.length;if(size>60e6)throw Error('O áudio é muito grande para o projeto. Gere em partes.');
     generated.push({...a,index});done++;ttsProgress(title+'Fala gerada',done,total);
