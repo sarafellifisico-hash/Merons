@@ -177,7 +177,7 @@ function sceneTemplate(scene,mode){
 }
 function convert(s,mode){
  const t=sceneTemplate(s.scene,mode),next={...t,seconds:s.seconds,name:s.name,caption:s.caption,transition:s.transition,yaw:s.yaw||t.yaw,pitch:s.pitch||t.pitch,zoom:s.zoom||t.zoom};
- for(const k of ['audio','cue','audioClips','textClips','cameraKeys','zoomAdjust','angleAdjust'])if(s[k]!==undefined)next[k]=clone(s[k]);
+ for(const k of ['audio','cue','audioClips','textClips','cameraKeys','zoomAdjust','angleAdjust','voiceNeedsUpdate'])if(s[k]!==undefined)next[k]=clone(s[k]);
  for(const [k,d] of Object.entries(definitions(next))){let v=initial(s,k,d);if(k==='mass'&&s.growthFlight)v=s.mass;if(validValue(v,d))next.initial[k]=v;}
  return next;
 }

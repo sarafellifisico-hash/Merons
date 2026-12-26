@@ -3,6 +3,8 @@
 'use strict';
 (()=>{
 const layers=['IMC','MC','IMoC','MoC','IExC','ExC'],colors=['#fff','#438cff','#45df71','#ffe159','#ff9d46','#ff5050'];
+let ttsJob=null,ttsVoice='en_US-ryan-medium';
+try{const v=localStorage.getItem('tuidg-tts-voice');if(CSNarration.voices.some(x=>x[0]===v))ttsVoice=v;}catch{}
 let tab='scene',library='scenes',zoomTimeline=0,history=[],future=[],lastSnapshot='',savedSnapshot='',projectId=null,projectName='',voiceSource=null,voiceVersion=0,initializing=true;
 const el=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n;};
 const btn=(name,fn,cls)=>{const b=el('button',cls,name);b.type='button';b.onclick=fn;return b;};
@@ -115,8 +117,64 @@ function appendVoice(a,withText=true){
  if(withText&&a.text)ownText(s).push({at,length:a.length,text:a.text,kind:'subtitle'});
  s.seconds=Math.max(s.seconds,Math.ceil(at+a.length));selectTab('voice');updateShot();
 }
+function markVoiceChanged(s){if(E.audioClips(s).length){ownAudio(s);s.voiceNeedsUpdate=true;}}
+function ttsMessage(s){
+ const n=CSNarration.subtitles(E.textClips(s)).length;
+ if(!n)return 'Escreva primeiro uma legenda na aba Texto.';
+ if(s.voiceNeedsUpdate&&E.audioClips(s).length)return '⚠ Legendas alteradas. Gere a voz novamente para atualizar a fala.';
+ if(E.audioClips(s).some(a=>a.ttsVoice))return 'Voz sintetizada na trilha de áudio. Use Ouvir para conferir.';
+ return 'Gere um áudio novo a partir das legendas da cena.';
+}
+function refreshTtsState(s){for(const n of document.querySelectorAll('.tts-state-note')){n.textContent=ttsMessage(s);n.classList.toggle('tts-warning',!!s.voiceNeedsUpdate&&E.audioClips(s).length>0);}}
+function ttsPanel(s){
+ const c=card('Texto → voz'),g=grid(),box=el('div'),label=el('label','','Voz de síntese'),select=el('select');
+ select.dataset.ttsVoice='1';for(const [id,title] of CSNarration.voices){const o=el('option','',title);o.value=id;select.append(o);}select.value=ttsVoice;
+ select.onchange=()=>{ttsVoice=select.value;for(const item of document.querySelectorAll('[data-tts-voice]'))item.value=ttsVoice;try{localStorage.setItem('tuidg-tts-voice',ttsVoice);}catch{}};
+ label.append(select);box.append(label);g.append(box);c.append(g);
+ const message=note(ttsMessage(s));message.classList.add('tts-state-note');message.classList.toggle('tts-warning',!!s.voiceNeedsUpdate&&E.audioClips(s).length>0);c.append(message);
+ c.append(btn('Gerar / atualizar voz desta cena',()=>generateNarration(false),'primary'),btn('Gerar voz de todas as cenas com legendas',()=>generateNarration(true)));
+ c.append(note('A síntese ocorre no computador. O primeiro uso baixa o modelo. A voz antiga é preservada até concluir. Títulos não são falados.'));
+ return c;
+}
+function ttsProgress(text,done,total){
+ $('tts-progress').hidden=false;$('tts-stage').textContent=text;
+ const p=$('tts-bar');p.max=Math.max(1,total);p.value=done;
+ $('tts-count').textContent=done+' / '+total+' legendas';
+}
+$('cancel-tts').onclick=()=>{if(ttsJob){ttsJob.cancelled=true;CSNarration.cancel();$('cancel-tts').disabled=true;status('Cancelando geração de voz…');}};
+async function generateNarration(all){
+ if(busy()||ttsJob)return;
+ const targets=(all?shots.map((s,i)=>({s,i})):[{s:current(),i:selected}]).map(x=>({...x,clips:copy(E.textClips(x.s||{}))})).filter(x=>x.s&&CSNarration.subtitles(x.clips).length);
+ if(!targets.length){status('Adicione ou escreva uma legenda na aba Texto.');selectTab('text');return;}
+ const existing=targets.filter(x=>E.audioClips(x.s).length).length;
+ if(existing&&!confirm('Substituir a narração atual em '+existing+' cena(s)? As legendas serão sincronizadas com a nova voz; cenas poderão ser alongadas. É possível desfazer.'))return;
+ if(all&&!existing&&!confirm('Gerar áudio para '+targets.length+' cenas com legendas?'))return;
+ changed();stopSample();const voice=ttsVoice,job=ttsJob={cancelled:false};preparing=true;viewVersion++;buttons();$('cancel-tts').disabled=false;
+ const total=targets.reduce((n,x)=>n+CSNarration.subtitles(x.clips).length,0),updates=new Map();let done=0,size=0;
+ ttsProgress('Preparando síntese de voz…',done,total);
+ try{
+  for(const {s,i,clips} of targets){
+   const generated=[];
+   for(const {c,index} of CSNarration.subtitles(clips)){
+    if(job.cancelled)throw Error('Geração cancelada.');
+    const title='Cena '+(i+1)+' de '+shots.length+' · ';
+    ttsProgress(title+'Gerando fala…',done,total);
+    const a=await CSNarration.synthesize(c.text,voice,msg=>{if(!job.cancelled)ttsProgress(title+msg,done,total);});
+    if(job.cancelled)throw Error('Geração cancelada.');
+    size+=a.src.length;if(size>60e6)throw Error('O áudio é muito grande para o projeto. Gere em partes.');
+    generated.push({...a,index});done++;ttsProgress(title+'Fala gerada',done,total);
+   }
+   updates.set(i,CSNarration.align(s,clips,generated));
+  }
+  if(job.cancelled)throw Error('Geração cancelada.');
+  const next=shots.map((s,i)=>updates.get(i)||s);
+  if(JSON.stringify(next).length>65e6)throw Error('O projeto excederia o limite de importação. Gere em partes.');
+  const localPosition=local();shots=next;position=startOf(selected)+Math.min(localPosition,current().seconds-.001);$('narration').checked=true;
+  ttsJob=null;preparing=false;$('tts-progress').hidden=true;updateShot();status('Voz gerada e sincronizada · '+done+' legenda(s).');
+ }catch(error){ttsJob=null;preparing=false;$('tts-progress').hidden=true;buttons();status('Narração preservada: '+error.message);}
+}
 function voicePanel(s){
- const h=$('voice-editor');h.replaceChildren();h.append(note('Narração é independente da imagem. Escolha um trecho na biblioteca e coloque-o no cursor. Vários trechos podem coexistir.'),btn('Selecionar narração na biblioteca',()=>{library='voices';drawLibrary();}));
+ const h=$('voice-editor');h.replaceChildren();h.append(ttsPanel(s),note('Também é possível importar áudio ou usar gravações da biblioteca.'),btn('Selecionar narração na biblioteca',()=>{library='voices';drawLibrary();}));
  const clips=E.audioClips(s);
  clips.forEach((a,i)=>{
   const c=card(a.label?.slice(0,55)||'Narração '+(i+1)),g=grid(),access=()=>ownAudio(s)[i];
@@ -128,11 +186,21 @@ function voicePanel(s){
  });
 }
 function textPanel(s){
- const h=$('text-editor');h.replaceChildren();h.append(note('Edite textos em inglês para a versão internacional. Legendas e títulos podem aparecer em qualquer instante.'));
- h.append(btn('＋ Texto no cursor',()=>{const at=Math.min(round(local()),s.seconds-.01);ownText(s).push({at,length:Math.min(4,s.seconds-at),text:'New subtitle',kind:'subtitle'});updateShot();},'primary'));
+ const h=$('text-editor');h.replaceChildren();h.append(ttsPanel(s),note('Legendas são a fala da síntese; títulos aparecem apenas na imagem. Edite o texto em inglês ou português e gere a voz.'));
+ h.append(btn('＋ Texto no cursor',()=>{const at=Math.min(round(local()),s.seconds-.01);markVoiceChanged(s);ownText(s).push({at,length:Math.min(4,s.seconds-at),text:'New subtitle',kind:'subtitle'});updateShot();},'primary'));
  E.textClips(s).forEach((a,i)=>{
-  const c=card(a.kind==='title'?'Título':'Legenda'),g=grid(),access=()=>ownText(s)[i];c.querySelector('h3').append(btn('×',()=>removeRow(ownText(s),i)));const t=el('textarea');t.value=a.text;t.maxLength=1800;t.onchange=()=>set(access(),'text',t.value);c.append(t,btn('Ir ao texto',()=>jump(selected,a.at,'text')));
-  number(g,'Início (s)',a.at,0,Math.max(0,s.seconds-a.length),.1,v=>set(access(),'at',round(v)));number(g,'Duração (s)',a.length,.01,s.seconds-a.at,.1,v=>set(access(),'length',round(v)));choices(g,'Tipo',a.kind,[['subtitle','Legenda'],['title','Título no vídeo']],v=>set(access(),'kind',v));c.append(g);h.append(c);
+  const c=card(a.kind==='title'?'Título':'Legenda'),g=grid(),access=()=>ownText(s)[i];
+  const edit=(key,value)=>{if(a.kind==='subtitle'||(key==='kind'&&value==='subtitle'))markVoiceChanged(s);set(access(),key,value);};
+  c.querySelector('h3').append(btn('×',()=>{if(a.kind==='subtitle')markVoiceChanged(s);removeRow(ownText(s),i);}));
+  const t=el('textarea');t.value=a.text;t.maxLength=1800;
+  t.oninput=()=>{if(a.kind==='subtitle')markVoiceChanged(s);access().text=t.value;refreshTtsState(s);};
+  t.onchange=()=>{changed();drawList();refreshTtsState(s);preview();};
+  c.append(t,btn('Ir ao texto',()=>jump(selected,a.at,'text')));
+  const spoken=E.audioClips(s).find(v=>v.ttsText===a.text&&Math.abs((v.at||0)-a.at)<.011);
+  if(spoken&&!s.voiceNeedsUpdate&&a.kind==='subtitle')c.append(btn('Ouvir a voz desta legenda',()=>listen(spoken)));
+  number(g,'Início (s)',a.at,0,Math.max(0,s.seconds-a.length),.1,v=>edit('at',round(v)));
+  number(g,'Duração (s)',a.length,.01,s.seconds-a.at,.1,v=>edit('length',round(v)));
+  choices(g,'Tipo',a.kind,[['subtitle','Legenda'],['title','Título no vídeo']],v=>edit('kind',v));c.append(g);h.append(c);
  });
 }
 function renderInspector(s){if(!s)return;initialPanel(s);cameraPanel(s);eventsPanel(s);voicePanel(s);textPanel(s);selectTab(tab);$('audio-info').textContent=E.audioClips(s).length+' trecho(s) de áudio';}

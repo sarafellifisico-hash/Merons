@@ -49,7 +49,7 @@ function drawList(){
  const holder=$('shots'),timeline=$('timeline');holder.replaceChildren();timeline.replaceChildren();
  shots.forEach((s,i)=>{
   const el=document.createElement('div');el.className='shot';el.dataset.index=i;el.classList.toggle('selected',i===selected);
-  const b=document.createElement('button');b.textContent=s.name;const sub=document.createElement('span');sub.textContent=sceneNames[s.scene]+(E.audioClips(s).length?' · voz':'');b.append(sub);b.onclick=()=>selectShot(i);b.title='Select '+s.name;
+  const b=document.createElement('button');b.textContent=s.name;const sub=document.createElement('span');sub.textContent=sceneNames[s.scene]+(E.audioClips(s).length?(s.voiceNeedsUpdate?' · voz a atualizar':' · voz'):'');b.append(sub);b.onclick=()=>selectShot(i);b.title='Select '+s.name;
   const time=document.createElement('span');time.className='time';time.textContent=s.seconds+'s';el.append(b,time);holder.append(el);
   const seg=document.createElement('button');seg.className='segment';seg.dataset.index=i;seg.dataset.scene=s.scene;seg.classList.toggle('selected',i===selected);seg.style.flex=s.seconds+' 1 0';seg.textContent=s.name;seg.title=fmt(startOf(i))+' · '+s.name;seg.setAttribute('aria-label',seg.title);seg.onclick=()=>selectShot(i);timeline.append(seg);
  });
@@ -244,6 +244,7 @@ function loop(now){
 async function begin(forExport=false){
  if(busy())return;
  const r=range(forExport),rows=inRange(r),hasAudio=$('narration').checked&&rows.some(x=>E.audioClips(x.s).length);
+ if(forExport&&hasAudio&&rows.some(x=>x.s.voiceNeedsUpdate&&E.audioClips(x.s).length)&&!confirm('Há legendas alteradas com voz antiga. Exportar assim mesmo?'))return;
  const token=++actionVersion;preparing=true;viewVersion++;buttons();status('Preparing required scenes and narration…');
  try{
   // Resume from this user gesture before waiting for networks/renderer initialization.
@@ -284,6 +285,7 @@ function abortable(p,signal){
 async function beginOffline(){
  if(busy())return;
  const r=range(true),rows=inRange(r),seconds=r.end-r.start;
+ if($('narration').checked&&rows.some(x=>x.s.voiceNeedsUpdate&&E.audioClips(x.s).length)&&!confirm('Há legendas alteradas com voz antiga. Exportar assim mesmo?'))return;
  const job={controller:new AbortController(),videoStart:0};offlineJob=job;
  const signal=job.controller.signal,previousPosition=position;
  viewVersion++;clearNotice();$('offline-progress').hidden=false;$('cancel-offline').disabled=false;
