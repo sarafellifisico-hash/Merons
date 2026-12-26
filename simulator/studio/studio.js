@@ -2,7 +2,7 @@
 const $=id=>document.getElementById(id);
 const T=StudioTimeline,{presets,presetOrder,presetShots,sceneNames,sceneFiles,catalogue,duration,sample}=T;
 const canvas=$('film'),ctx=canvas.getContext('2d',{alpha:false});
-const G=GeometricFoundations,O=StudioOffline,E=StudioEditor;
+const G=GeometricFoundations,O=StudioOffline,E=StudioEditor,F=StudioFreeRenderer;
 const sequence=$('sequence'),resolution=$('resolution'),fps=$('fps'),seek=$('seek');
 const copy=x=>JSON.parse(JSON.stringify(x));
 let shots=[],selected=0,position=0,playing=false,preparing=false,actionVersion=0,viewVersion=0,raf=0,lastFrame=-Infinity,rangeEnd=0,clockOrigin=0,clockStart=0,clockAudio=false;
@@ -109,10 +109,11 @@ function selectShot(i){if(busy())return;window.CSEditor?.changed();selected=clam
 function choose(){
  if(busy())return;clearEngines();shots=presetShots(sequence.value);selected=0;position=0;drawList();inspector();preview();status('Projeto aberto · '+shots.length+' cenas · '+fmt(duration(shots)));window.CSEditor?.loaded(presets[sequence.value].name);
 }
-function clearEngines(){viewVersion++;for(const e of engines.values())e.frame.remove();engines.clear();}
+function clearEngines(){F.release();viewVersion++;for(const e of engines.values())e.frame.remove();engines.clear();}
 function engineFor(scene){
  if(scene==='card')return Promise.resolve(null);
  if(scene==='foundations')return Promise.resolve(G);
+ if(scene==='free')return Promise.resolve(F);
  if(engines.has(scene))return engines.get(scene).promise;
  const w=canvas.width,h=canvas.height,frame=document.createElement('iframe');frame.title=sceneNames[scene]+' native renderer';frame.style.width=w+'px';frame.style.height=h+'px';frame.tabIndex=-1;frame.setAttribute('aria-hidden','true');
  const entry={frame,adapter:null,promise:null};
@@ -181,15 +182,15 @@ function paint(s,adapter,out=ctx,offlineEnd=null){
 async function preview(){
  const token=++viewVersion,s=shotSample();
  try{
-  if(s.scene!=='card'&&s.scene!=='foundations'&&!engines.get(s.scene)?.adapter)showNotice('Carregando o renderizador original: '+sceneNames[s.scene]+'…');
+  if(s.scene!=='card'&&s.scene!=='free'&&s.scene!=='foundations'&&!engines.get(s.scene)?.adapter)showNotice('Carregando o renderizador original: '+sceneNames[s.scene]+'…');
   const adapter=await engineFor(s.scene);
   if(token!==viewVersion||busy())return;
-  paint(s,adapter);clearNotice();updateClock();
+  paint(s,adapter);clearNotice();updateClock();window.CSEditor?.selectionOverlay(s);
   status('Prévia · '+sceneNames[s.scene]+(E.audioClips(s).length?' · com narração':''));
- }catch(e){if(token===viewVersion){showNotice(e.message);status('Geometria original indisponível. Verifique a aceleração gráfica (WebGL).');}}
+ }catch(e){if(token===viewVersion){showNotice(e.message);status(s.scene==='free'?'Cena livre: '+e.message:'Geometria original indisponível. Verifique a aceleração gráfica (WebGL).');}}
 }
 function drawCurrent(){
- const s=shotSample(),adapter=s.scene==='foundations'?G:engines.get(s.scene)?.adapter;
+ const s=shotSample(),adapter=s.scene==='free'?F:s.scene==='foundations'?G:engines.get(s.scene)?.adapter;
  if(s.scene!=='card'&&!adapter)throw new Error('Native renderer disappeared: '+sceneNames[s.scene]);
  paint(s,adapter);updateClock();
 }
@@ -304,7 +305,7 @@ async function beginOffline(){
    drawFrame(time){
     const absolute=Math.min(r.end-.0000001,r.start+time),first=sample(shots,absolute),raw=shots[first.index];
     const s=sample(shots,absolute,{zoom:raw.zoomAdjust||1,angle:(raw.angleAdjust||0)*Math.PI/180});
-    const adapter=s.scene==='foundations'?G:engines.get(s.scene)?.adapter;
+    const adapter=s.scene==='free'?F:s.scene==='foundations'?G:engines.get(s.scene)?.adapter;
     if(s.scene!=='card'&&!adapter)throw Error('Native renderer is unavailable: '+sceneNames[s.scene]);
     paint(s,adapter,out,r.end);
    },

@@ -22,8 +22,8 @@ const presets={
   {name:'Oscillating Alpha Triad',seconds:8,mode:'triad',amplitude:20,frequency:.6,caption:'Three interacting Compalphas'}
  ]}
 };
-const sceneFiles={card:null,foundations:null,rotating:'rotating.html',builder:'builder.html',diagrams:'diagrams.html',cyclical:'cyclical.html',current:'current.html',slit:'double-slit.html'};
-const sceneNames={card:'Title card',foundations:'Geometric Foundations',rotating:'Rotating Interaction',builder:'Meronic Builder',diagrams:'CI Diagrams',cyclical:'Cyclical Interaction',current:'Cyclic Current',slit:'Double Slit'};
+const sceneFiles={free:null,card:null,foundations:null,rotating:'rotating.html',builder:'builder.html',diagrams:'diagrams.html',cyclical:'cyclical.html',current:'current.html',slit:'double-slit.html'};
+const sceneNames={free:'Cena livre',card:'Title card',foundations:'Geometric Foundations',rotating:'Rotating Interaction',builder:'Meronic Builder',diagrams:'CI Diagrams',cyclical:'Cyclical Interaction',current:'Cyclic Current',slit:'Double Slit'};
 const camera=(yaw=[-.5,.5],pitch=[.24,.32],zoom=[1.12,1.12])=>({yaw,pitch,zoom});
 const make=(scene,name,caption,rest={})=>({scene,name,caption,seconds:10,transition:'fade',...rest});
 const card=(name,caption)=>make('card',name,caption);

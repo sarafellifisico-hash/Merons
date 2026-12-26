@@ -2,6 +2,7 @@
    All times are seconds relative to a shot, shared by preview and export. */
 (function(root){
 'use strict';
+const F=root.StudioFreeModel||(typeof module!=='undefined'?require('./free-model.js'):null);
 const clone=x=>JSON.parse(JSON.stringify(x)),clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const finite=x=>typeof x==='number'&&Number.isFinite(x);
 const lerp=(a,b,t)=>a+(b-a)*t, smooth=t=>t*t*(3-2*t);
@@ -127,6 +128,7 @@ function activeText(s,t){
  return {subtitle:active.filter(c=>c.kind!=='title').map(c=>c.text).join('\n'),title:active.filter(c=>c.kind==='title').at(-1)?.text};
 }
 function validate(s,safeSrc){
+ if(s.scene==='free')F.validate(s.free,s.seconds);else if(s.free!==undefined)throw Error('Cena livre inválida.');
  const d=definitions(s);
  if(s.editMode!==undefined){
   if(s.scene!=='builder'||!['growth','assembly','structure','compare','magnet','bodies'].includes(s.editMode)||s.growthFlight||s.ciExpansion||s.isomerComparison)throw Error('Modo de cena inválido.');
@@ -170,6 +172,7 @@ function sceneTemplate(scene,mode){
  if(scene==='cyclical')Object.assign(s,{name:'Cyclical Interaction laboratory',frequency:.6,amplitude:20});
  if(scene==='current')Object.assign(s,{name:'Cyclic Current',mode:'ac',rpm:36});
  if(scene==='slit')Object.assign(s,{name:'Double Slit',mode:'all'});
+ if(scene==='free')Object.assign(s,{name:'Cena livre',free:F.defaults(),yaw:[.65,.65],pitch:[.28,.28],zoom:[1,1]});
  if(scene==='card')s.name='TUIDG — The Universe as Immaterial Geometry';
  s.initial=Object.fromEntries(Object.entries(definitions(s)).map(([key,d])=>[key,initial(s,key,d)]));
  if(scene==='builder'&&mode==='compare')s.initial.mass=23;
@@ -190,7 +193,7 @@ function voiceLibrary(presets){
  return list;
 }
 function shotMin(s){
- return Math.max(2,Math.ceil(Math.max(0,...audioClips(s).map(a=>(a.at||0)+a.length),...(s.textClips||[]).map(c=>c.at+c.length),...(s.cameraKeys||[]).map(k=>k.at),...(s.events||[]).map(e=>e.at+e.duration))));
+ return Math.max(2,Math.ceil(Math.max(F.minTime(s.free),...audioClips(s).map(a=>(a.at||0)+a.length),...(s.textClips||[]).map(c=>c.at+c.length),...(s.cameraKeys||[]).map(k=>k.at),...(s.events||[]).map(e=>e.at+e.duration))));
 }
 const api={clone,clamp,definitions,initial,validValue,keyState,eventSample,audioClips,textClips,audioPlan,activeText,validate,sceneTemplate,convert,voiceLibrary,shotMin};
 if(typeof module!=='undefined')module.exports=api;else root.StudioEditor=api;
